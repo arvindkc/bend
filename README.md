@@ -122,5 +122,7 @@ listing copy, permission justifications and privacy answers are in
 
 ## License
 
-MIT. Bend is inspired by ideas from Arc's sidebar but uses none of its name, branding,
+Bend is open source under the [MIT License](LICENSE), © 2026 KC
+([@arvindkc](https://github.com/arvindkc)). You can use, copy, modify and redistribute it, including
+commercially, as long as the copyright notice comes along. Bend is inspired by ideas from Arc's sidebar but uses none of its name, branding,
 artwork or code.
