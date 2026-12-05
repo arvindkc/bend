@@ -44,11 +44,12 @@ export async function startServer() {
   return { server, port: server.address().port };
 }
 
-export async function launch({ port, colorScheme = 'light' } = {}) {
+export async function launch({ port, colorScheme = 'light', scale = 1 } = {}) {
   const ctx = await chromium.launchPersistentContext(mkdtempSync(join(tmpdir(), 'bend-')), {
     channel: 'chromium',
     headless: true,
     colorScheme,
+    deviceScaleFactor: scale,
     ignoreHTTPSErrors: true,
     args: [
       '--ignore-certificate-errors',

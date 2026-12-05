@@ -86,6 +86,7 @@ npm run test:e2e    # end-to-end tests in real Chromium with the extension loade
 npm run lint        # syntax check every file
 npm run package     # dist/bend-<version>.zip for the Chrome Web Store
 node scripts/screenshots.mjs   # regenerate docs/screenshots
+npm run store-assets           # regenerate the Chrome Web Store images in store/images
 ```
 
 There is no build step. The extension is plain ES modules, and the UI uses a vendored copy of
@@ -113,12 +114,11 @@ a single queue, saves, and runs the tab effects. Every open panel re-renders fro
 `storage.onChanged`. After a browser restart, tab ids change, so saved items re-attach to restored
 tabs by URL.
 
-## Publishing checklist
+## Publishing
 
-- `npm test && npm run test:e2e && npm run package`
-- Upload `dist/bend-<version>.zip` in the Chrome Web Store developer dashboard.
-- Store listing: use `docs/screenshots/*` (resize to 1280×800 or 640×400 canvases). Privacy
-  practices: no data collected. Permission justifications are in [docs/privacy.md](docs/privacy.md).
+Step-by-step instructions for the Chrome Web Store are in [PUBLISHING.md](PUBLISHING.md). The
+listing copy, permission justifications and privacy answers are in
+[store/listing.md](store/listing.md), and the store images are in [store/images](store/images).
 
 ## License
 

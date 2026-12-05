@@ -6,8 +6,10 @@ const svg = readFileSync(new URL('../src/icons/icon.svg', import.meta.url), 'utf
 const browser = await chromium.launch();
 const page = await browser.newPage();
 for (const size of [16, 32, 48, 128]) {
+  // Chrome Web Store guideline: the 128px icon is 96px of artwork with 16px of transparent padding.
+  const pad = size === 128 ? 16 : 0, art = size - pad * 2;
   await page.setViewportSize({ width: size, height: size });
-  await page.setContent(`<html><body style="margin:0;background:transparent">${svg.replace('<svg ', `<svg width="${size}" height="${size}" `)}</body></html>`);
+  await page.setContent(`<html><body style="margin:0;padding:${pad}px;background:transparent;line-height:0">${svg.replace('<svg ', `<svg width="${art}" height="${art}" `)}</body></html>`);
   await page.screenshot({ path: new URL(`../src/icons/icon${size}.png`, import.meta.url).pathname, omitBackground: true });
 }
 await browser.close();

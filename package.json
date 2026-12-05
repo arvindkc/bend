@@ -10,7 +10,8 @@
     "test:e2e": "node --test --test-concurrency=1 tests/e2e/*.test.js",
     "lint": "node scripts/check-syntax.mjs",
     "icons": "node scripts/render-icons.mjs",
-    "package": "node scripts/package.mjs"
+    "package": "node scripts/package.mjs",
+    "store-assets": "node scripts/store-assets.mjs"
   },
   "devDependencies": {
     "playwright": "^1.50.0"

@@ -1,0 +1,5 @@
+# GitHub Pages (Settings → Pages → Deploy from branch → main, /docs).
+# The privacy policy is then at https://arvindkc.github.io/bend/privacy/
+title: Bend
+description: A calm vertical sidebar for Chrome
+exclude: [research.md, screenshots]
