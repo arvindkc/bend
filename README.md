@@ -41,8 +41,12 @@ Without them Bend falls back to its own tracking.
 
 Extensions cannot choose the side panel's side. Chrome decides, and it's a single browser
 setting: **Chrome Settings → Appearance → Side panel → Show on left**
-(`chrome://settings/appearance`). Bend detects when the panel is on the right and offers a link
-to that setting once. The welcome page and Settings explain it too.
+(`chrome://settings/appearance`). The first time Bend opens on the right, it shows a short tip
+with a button that opens that settings page. It confirms once the panel moves and doesn't come
+back after you dismiss it. On Chrome versions older than 140, which can't report the side, the tip
+shows once. The welcome page and Settings explain it too.
+
+<img src="docs/screenshots/left-tip-light.png" width="250" alt="First-run tip for moving Bend to the left" />
 
 ## Keyboard
 

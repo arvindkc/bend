@@ -9,6 +9,7 @@ import { Favorites, SpaceHeader, Pinned, Today } from './sections.js';
 import { CommandBar } from './commandbar.js';
 import { ArchivePage, SettingsPage, SpaceEditor } from './pages.js';
 import { MenuHost, openMenu } from './menu.js';
+import { LeftTip, usePanelSide } from './lefttip.js';
 import { dropTarget, useIndicator, indicatorClass } from './dnd.js';
 
 const SPACE_KEY = isMac ? 'Ctrl' : 'Alt';
@@ -35,16 +36,12 @@ function App() {
   const [page, setPage] = useState('main');
   const [cmd, setCmd] = useState(null); // null | { initial }
   const [editingSpace, setEditingSpace] = useState(null);
-  const [side, setSide] = useState(null);
+  const side = usePanelSide();
   const [slide, setSlide] = useState('');
   const prevSpace = useRef(null);
 
   const view = useMemo(() => (store.ready ? buildView(store) : null), [store]);
   const theme = useTheme(store.local?.settings.theme || 'system');
-
-  useEffect(() => {
-    chrome.sidePanel?.getLayout?.().then((l) => setSide(l?.side || null)).catch(() => {});
-  }, []);
 
   // Command bar requested by the global shortcut.
   useEffect(() => {
@@ -111,16 +108,10 @@ function App() {
     if (r?.result) setEditingSpace(r.result);
   };
 
-  const showSideHint = side === 'right' && !store.local.settings.sideHintDismissed;
   const editing = editingSpace && view.spaces.find((s) => s.id === editingSpace);
 
   return html`<div class=${`app theme-${theme}`} style=${spaceStyle(view.space)}>
-    ${showSideHint && html`<div class="side-hint" role="status">
-      <${Icon} name="panelLeft" size=${16} />
-      <span>Want Bend on the left? Chrome Settings → Appearance → Side panel → <b>Show on left</b>.</span>
-      <button class="text-btn" onClick=${() => chrome.tabs.create({ url: 'chrome://settings/appearance' })}>Open</button>
-      <button class="icon-btn subtle" aria-label="Dismiss" onClick=${() => send({ type: 'updateSettings', patch: { sideHintDismissed: true } })}><${Icon} name="close" size=${14} /></button>
-    </div>`}
+    ${page === 'main' && html`<${LeftTip} side=${side} dismissed=${store.local.settings.sideHintDismissed} />`}
 
     ${page === 'main' && html`
       <${TopBar} view=${view} onOpenCmd=${(initial) => setCmd({ initial })} />
@@ -135,7 +126,7 @@ function App() {
         onEditSpace=${(e, s) => editSpace(e, s)} onNewTab=${() => setCmd({ initial: '' })} />
     `}
     ${page === 'archive' && html`<${ArchivePage} local=${store.local} onBack=${() => setPage('main')} />`}
-    ${page === 'settings' && html`<${SettingsPage} local=${store.local} panelSide=${side} onBack=${() => setPage('main')} />`}
+    ${page === 'settings' && html`<${SettingsPage} local=${store.local} panelSide=${side === 'left' || side === 'right' ? side : null} onBack=${() => setPage('main')} />`}
 
     ${cmd && html`<${CommandBar} view=${view} initial=${cmd.initial} onClose=${() => setCmd(null)}
       onNavigate=${(p) => setPage(p)} onEditSpace=${() => setEditingSpace(view.spaceId)} />`}
