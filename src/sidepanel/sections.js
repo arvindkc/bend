@@ -180,12 +180,11 @@ function TreeItem({ it, view, container, index, ind }) {
         onContextMenu=${(e) => nodeMenu(e, it, view, {})}
         ...${draggable({ kind: 'node', id: node.id })}
         ...${dropTarget(key, 'folder', (p, pos) => (pos === 'inside' ? dropIntoContainer(p, inner, 0) : dropIntoContainer(p, container, index + (pos === 'after' ? 1 : 0))))}>
-        <span class=${`chev ${open ? 'open' : ''}`}><${Icon} name="chevron" size=${12} /></span>
         <span class="row-icon"><${Icon} name=${open ? 'folderOpen' : 'folder'} size=${16} /></span>
         <${EditableText} editKey=${key} value=${node.title} placeholder="Folder name" onSave=${(title) => send({ type: 'renameNode', nodeId: node.id, title })} />
         ${!open && it.children.length > 0 && html`<span class="count">${it.children.length}</span>`}
       </div>
-      ${open && html`<ul role="group" class="tree-children">
+      ${open && html`<ul role="group" class="tree-children" style=${pad}>
         ${it.children.map((c, i) => html`<${TreeItem} key=${c.node.id} it=${c} view=${view} container=${inner} index=${i} ind=${ind} />`)}
         ${!it.children.length && html`<li class="folder-empty" style=${`--depth:${it.depth + 1}`}
           ...${dropTarget(`${key}:empty`, 'zone', (p) => dropIntoContainer(p, inner, 0))}>Empty folder</li>`}
