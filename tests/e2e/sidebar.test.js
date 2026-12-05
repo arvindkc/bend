@@ -51,6 +51,38 @@ test('first run: the panel shows how to move Bend to the left, once', async () =
   assert.equal(await panel.locator('.left-tip').count(), 0, 'stays dismissed');
 });
 
+test('show / hide: a one-time tip, a Hide button, and the toolbar icon toggles the panel', async () => {
+  // After the left tip is gone, the next tip explains how to hide Bend and bring it back.
+  const tip = panel.locator('.toggle-tip');
+  await tip.waitFor();
+  // Shows the shortcut the person has set, or where to set one if Chrome assigned none.
+  const keys = await env.sw.evaluate(async () => (await chrome.commands.getAll()).find((c) => c.name === '_execute_action').shortcut);
+  const text = await tip.textContent();
+  if (keys) assert.ok(text.includes(keys), text);
+  else assert.match(text, /Set a shortcut/);
+  const hide = panel.getByRole('button', { name: 'Hide Bend' });
+  assert.equal(await hide.getAttribute('title'), keys ? `Hide Bend (${keys})` : 'Hide Bend');
+  await tip.getByRole('button', { name: 'Got it' }).click();
+  await waitFor(async () => (await panel.locator('.toggle-tip').count()) === 0, 'toggle tip to go away');
+
+  // Chrome 142+: the toolbar icon is handled by Bend so a second click closes the panel.
+  const res = await env.sw.evaluate(async (winId) => {
+    const b = globalThis.__bend;
+    const behavior = await chrome.sidePanel.getPanelBehavior();
+    await b.panelsReady;
+    b.openPanels.add(winId);
+    await chrome.storage.session.set({ openPanels: [winId] });
+    b.togglePanel(winId);
+    await new Promise((r) => setTimeout(r, 100));
+    const saved = (await chrome.storage.session.get('openPanels')).openPanels;
+    return { canToggle: b.CAN_TOGGLE, onClick: behavior.openPanelOnActionClick, stillOpen: b.openPanels.has(winId), saved };
+  }, env.winId);
+  assert.equal(res.canToggle, true);
+  assert.equal(res.onClick, false, 'Bend handles the toolbar click itself');
+  assert.equal(res.stillOpen, false, 'toggling an open panel closes it');
+  assert.deepEqual(res.saved, [], 'open panels are remembered across worker restarts');
+});
+
 test('new tabs appear in Today', async () => {
   await openTabs(env, [url('alpha.example.com', 'Alpha page'), url('beta.example.com', 'Beta page')]);
   await panel.getByText('Alpha page').waitFor();

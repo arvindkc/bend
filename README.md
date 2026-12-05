@@ -53,7 +53,7 @@ shows once. The welcome page and Settings explain it too.
 
 | Action | Keys |
 | --- | --- |
-| Open / close Bend | <kbd>Alt Shift B</kbd> |
+| Show / hide Bend | <kbd>Alt Shift B</kbd>, the Bend toolbar icon, or the sidebar button at the top of Bend |
 | Command bar (anywhere) | <kbd>Alt Shift K</kbd> |
 | Pin / unpin current tab | <kbd>Alt Shift D</kbd> |
 | Tidy Today | <kbd>Alt Shift T</kbd> |
@@ -63,7 +63,9 @@ shows once. The welcome page and Settings explain it too.
 | Rename / delete or close | <kbd>F2</kbd> / <kbd>Delete</kbd> |
 | Undo | <kbd>Ctrl/⌘ Z</kbd> while the toast is showing |
 
-You can change the global shortcuts at `chrome://extensions/shortcuts`.
+You can change the global shortcuts at `chrome://extensions/shortcuts`. Hiding Bend from the
+toolbar icon or the shortcut needs Chrome 142 or later; on older versions they only open it, and the
+button at the top of Bend hides it.
 
 ## What Chrome doesn't allow
 
