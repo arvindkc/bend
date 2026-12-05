@@ -87,6 +87,18 @@ export function tidyToday(spaceId) {
   return call({ type: 'tidy', spaceId });
 }
 
+/** Chrome 155+ can show two tabs side by side and lets extensions create the split. */
+export const SPLIT_SUPPORTED = typeof chrome.tabs?.createSplit === 'function';
+
+/** Show a tab, saved item or URL in split view beside the current tab: { tabId } | { nodeId } | { url }. */
+export function splitWith(target) {
+  return call({ type: 'split', ...target });
+}
+
+export function exitSplit() {
+  return call({ type: 'unsplit' });
+}
+
 export function closeDuplicates() {
   return call({ type: 'closeDuplicates' });
 }

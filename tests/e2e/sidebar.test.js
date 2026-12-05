@@ -203,3 +203,46 @@ test('Undo is refused after a later change, so it never discards newer saved ite
   assert.equal(res.stillPinned, true);
   assert.equal(res.undoOk, false);
 });
+
+test('split view: open a Today tab beside the current tab, then exit', async () => {
+  const supported = await env.sw.evaluate(() => typeof chrome.tabs.createSplit === 'function');
+  if (!supported) return; // Chrome < 155
+  const [left, right] = await openTabs(env, [url('left.example.com', 'Left pane'), url('right.example.com', 'Right pane')]);
+  await env.sw.evaluate((id) => chrome.tabs.update(id, { active: true }), left);
+  await panel.locator('.row.tab.active', { hasText: 'Left pane' }).waitFor();
+  await panel.locator('.row.tab', { hasText: 'Right pane' }).click({ button: 'right' });
+  await panel.getByRole('menuitem', { name: /Open in split view/ }).click();
+  const paired = await waitFor(async () => {
+    const [a, b] = await env.sw.evaluate(async (ids) => Promise.all(ids.map((id) => chrome.tabs.get(id))), [left, right]);
+    return a.splitViewId !== -1 && a.splitViewId === b.splitViewId;
+  }, 'tabs to be split');
+  assert.ok(paired);
+  await panel.locator('.row.tab.split-partner', { hasText: 'Right pane' }).waitFor();
+  await panel.locator('.row.tab', { hasText: 'Right pane' }).click({ button: 'right' });
+  await panel.getByRole('menuitem', { name: 'Exit split view' }).click();
+  await waitFor(async () => (await env.sw.evaluate((id) => chrome.tabs.get(id), left)).splitViewId === -1, 'split to close');
+});
+
+test('split view: the command bar opens a closed pinned item beside the current tab', async () => {
+  const supported = await env.sw.evaluate(() => typeof chrome.tabs.createSplit === 'function');
+  if (!supported) return;
+  const pinnedRow = panel.locator('.pinned .row.link', { hasText: 'Alpha (renamed)' });
+  await pinnedRow.hover();
+  if (await pinnedRow.locator('button[aria-label="Close tab"]').count()) await pinnedRow.locator('button[aria-label="Close tab"]').click();
+  await panel.locator('.pinned .row.link.unloaded', { hasText: 'Alpha (renamed)' }).waitFor();
+  await panel.locator('body').press('Control+k');
+  await panel.locator('.cmd input').fill('Split view with');
+  await panel.keyboard.press('Enter');
+  await panel.locator('.cmd-mode').waitFor();
+  await panel.locator('.cmd input').fill('alpha');
+  await panel.locator('.cmd-item.selected', { hasText: 'Alpha' }).waitFor();
+  await panel.keyboard.press('Enter');
+  const ok = await waitFor(async () => {
+    const tabs = await env.sw.evaluate(() => chrome.tabs.query({}));
+    const alpha = tabs.find((t) => (t.pendingUrl || t.url).includes('alpha.example.com'));
+    const active = tabs.find((t) => t.active && t.windowId === alpha?.windowId);
+    return alpha && active && alpha.splitViewId !== -1 && alpha.splitViewId === active.splitViewId;
+  }, 'pinned item to open in split view');
+  assert.ok(ok);
+  await panel.locator('.pinned .row.link.open', { hasText: 'Alpha (renamed)' }).waitFor();
+});

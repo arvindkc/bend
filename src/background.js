@@ -74,9 +74,10 @@ async function runEffects(effects) {
   return closed;
 }
 
-async function openTab({ url, nodeId, windowId, spaceId, todayIndex, active = true }) {
+async function openTab({ url, nodeId, windowId, spaceId, todayIndex, active = true, splitWithTabId }) {
   const props = { active };
   if (url) props.url = url;
+  if (splitWithTabId !== undefined) props.splitWithTabId = splitWithTabId; // Chrome 155+ split view
   if (windowId !== undefined && windowId !== null) props.windowId = windowId;
   let tab;
   try {
@@ -250,7 +251,8 @@ async function sweep() {
   // sure one that was active for a long time isn't archived right after you switch away, even if
   // the worker restarted in between and missed the switch.
   const now = Date.now();
-  for (const t of tabs) if (t.active) session.lastActive[t.id] = now;
+  const visibleSplits = new Set(tabs.filter((t) => t.active && inSplit(t)).map((t) => t.splitViewId));
+  for (const t of tabs) if (t.active || visibleSplits.has(t.splitViewId)) session.lastActive[t.id] = now;
   await save({ l: false });
   const ids = dueForArchive({ tabs, session, settings: local.settings, now: Date.now() });
   if (!ids.length) {
@@ -427,6 +429,8 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     undo: () => runUndo(msg.undoId),
     tidy: () => runTidy(msg.windowId, msg.spaceId),
     closeDuplicates: () => closeDuplicates(msg.windowId),
+    split: () => openInSplit(msg),
+    unsplit: () => exitSplit(msg.windowId),
     ping: async () => {
       // The panel pings on open: a cheap moment to adopt tabs Bend has not seen yet.
       session = rebind(local, session, await allTabs());
@@ -439,6 +443,62 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   enqueue(handler).then(sendResponse, (err) => sendResponse({ ok: false, error: String(err?.message || err) }));
   return true;
 });
+
+// ---------------------------------------------------------------------------------------------
+// Split view (Chrome 155+): show a tab, saved item or URL beside the current tab.
+
+const SPLIT_SUPPORTED = typeof chrome.tabs.createSplit === 'function';
+const inSplit = (t) => typeof t?.splitViewId === 'number' && t.splitViewId !== -1;
+
+async function openInSplit({ windowId, tabId, nodeId, url }) {
+  if (!SPLIT_SUPPORTED) return { ok: false, toast: 'Split view needs Chrome 155 or later' };
+  const [anchor] = await chrome.tabs.query({ active: true, windowId });
+  if (!anchor) return { ok: false, toast: 'No current tab to split with' };
+  let target = null;
+  if (tabId !== undefined) target = await chrome.tabs.get(tabId).catch(() => null);
+  else if (nodeId) {
+    const bound = session.bindings[nodeId];
+    if (bound !== undefined) target = await chrome.tabs.get(bound).catch(() => null);
+    url = url || local.nodes[nodeId]?.url;
+  }
+  if (target?.id === anchor.id) return { ok: false, toast: 'That is already the current tab' };
+  if (target && inSplit(anchor) && target.splitViewId === anchor.splitViewId) return { ok: true };
+
+  // A tab can only be in one split: take the current tab (and the target) out of theirs first.
+  if (inSplit(anchor)) await chrome.tabs.unsplit(anchor.splitViewId).catch(() => {});
+  if (inSplit(target)) await chrome.tabs.unsplit(target.splitViewId).catch(() => {});
+
+  try {
+    if (!target) {
+      // Not open yet (an unloaded pinned item, an archived page or a URL): open it in the split.
+      const tab = await openTab({ url, nodeId: nodeId && local.nodes[nodeId] ? nodeId : undefined, splitWithTabId: anchor.id, windowId: anchor.windowId, active: false, spaceId: windowSpaceId(local, session, windowId), todayIndex: 0 });
+      await save();
+      return { ok: true, result: tab.id };
+    }
+    // Chrome only splits adjacent tabs that share window, pinned and group state.
+    if (target.windowId !== anchor.windowId) {
+      target = await chrome.tabs.move(target.id, { windowId: anchor.windowId, index: anchor.index + 1 });
+    }
+    if (target.pinned !== anchor.pinned) target = await chrome.tabs.update(target.id, { pinned: anchor.pinned });
+    if (anchor.groupId !== -1 && target.groupId !== anchor.groupId) await chrome.tabs.group({ groupId: anchor.groupId, tabIds: [target.id] });
+    else if (anchor.groupId === -1 && target.groupId !== -1) await chrome.tabs.ungroup(target.id);
+    const [a, t] = await Promise.all([chrome.tabs.get(anchor.id), chrome.tabs.get(target.id)]);
+    if (Math.abs(a.index - t.index) !== 1) await chrome.tabs.move(t.id, { index: t.index < a.index ? a.index : a.index + 1 });
+    await chrome.tabs.createSplit([anchor.id, target.id]);
+    return { ok: true };
+  } catch (err) {
+    console.warn('[Bend] split view failed', err);
+    return { ok: false, toast: `Couldn't open split view: ${err?.message || err}` };
+  }
+}
+
+async function exitSplit(windowId) {
+  if (!SPLIT_SUPPORTED) return { ok: false };
+  const [active] = await chrome.tabs.query({ active: true, windowId });
+  if (!inSplit(active)) return { ok: true, toast: 'Not in split view' };
+  await chrome.tabs.unsplit(active.splitViewId);
+  return { ok: true };
+}
 
 async function closeDuplicates(windowId) {
   const tabs = await allTabs();
@@ -463,4 +523,4 @@ ensureAlarm();
 chrome.sidePanel?.setPanelBehavior?.({ openPanelOnActionClick: true }).catch(() => {});
 
 // Exposed for tests (Playwright evaluates in the worker).
-globalThis.__bend = { enqueue, sweep, runTidy, dispatch, runUndo, get state() { return { local, session }; } };
+globalThis.__bend = { enqueue, sweep, runTidy, dispatch, runUndo, openInSplit, get state() { return { local, session }; } };

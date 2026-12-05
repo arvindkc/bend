@@ -23,6 +23,7 @@ The Browser Company.
 | **Spaces** | Separate contexts, each with its own icon, colour, pinned items and Today list. Switch with the dots at the bottom, a sideways two-finger swipe, or Ctrl/Alt + 1–9. Switching brings back the tab you last used in that Space. |
 | **Archive** | Everything Bend closed, searchable and grouped by day. Click to restore. Kept for 30 days by default. |
 | **Command bar** | <kbd>Ctrl/⌘ K</kbd> in Bend or <kbd>Alt Shift K</kbd> anywhere. Finds open tabs, pinned items, archived pages and (if you allow it) history. It runs actions and opens URLs or searches with your default search engine. |
+| **Split view** | On Chrome 155+, show any tab, pinned item, favorite or archived page beside the current tab using Chrome's own split view. Right-click → *Open in split view*, or in the command bar choose *Split view with…* or press <kbd>⇧ Enter</kbd> on any result. *Exit split view* undoes it. The tab beside the current one is never auto-archived. |
 | **Drag and drop** | Today → pinned to pin, pinned → Today to unpin, anything → favorites, into or out of folders and groups, onto a Space dot to move it, and links from a web page into the sidebar. |
 | **Undo** | Deleting, clearing, closing groups, tidying, deleting a Space and importing all show an Undo toast (<kbd>Ctrl/⌘ Z</kbd>). |
 
@@ -67,7 +68,7 @@ You can change the global shortcuts at `chrome://extensions/shortcuts`.
 ## What Chrome doesn't allow
 
 - **Hiding the top tab strip.** Extensions can't do it, so Bend sits next to it as a better navigator.
-- **Peek, Split View, Little Arc, Boosts.** These are browser-engine features, not sidebar features.
+- **Peek, Little Arc, Boosts.** These are browser-engine features, not sidebar features. Split view uses Chrome's own split view, which extensions can control from Chrome 155.
 - **Chrome-pinned tabs** (pinned in the top strip) are left alone and don't show in Today.
 
 ## Privacy
