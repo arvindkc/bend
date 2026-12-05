@@ -149,7 +149,7 @@ export function SpaceHeader({ view, onEditSpace }) {
     <${EditableText} editKey=${`space:${space.id}`} value=${space.name} placeholder="Space name" class="space-name"
       onSave=${(name) => send({ type: 'updateSpace', spaceId: space.id, name })} />
     <button class="icon-btn subtle" title="Space options" aria-label="Space options" onClick=${(e) => onEditSpace(e, space)}>
-      <${Icon} name="more" size=${16} />
+      <${Icon} name="more" size=${14} />
     </button>
   </div>`;
 }

@@ -36,7 +36,7 @@ for (const scheme of ['light', 'dark']) {
     await d({ type: 'createSpace', name: 'Personal', icon: '🌱', color: 'green' });
     await d({ type: 'createSpace', name: 'Side project', icon: '🧪', color: 'orange' });
     await d({ type: 'switchSpace', spaceId: st.spaces[0].id });
-    await d({ type: 'updateSettings', patch: { sideHintDismissed: true } });
+    await d({ type: 'updateSettings', patch: { sideHintDismissed: true, toggleHintDismissed: true } });
   }, { favs, pins, winId });
   await sw.evaluate(async ({ id }) => {
     await chrome.tabs.update(id, { active: true });
