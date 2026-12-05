@@ -69,13 +69,18 @@ test('show / hide: a one-time tip, a Hide button, and the toolbar icon toggles t
   const res = await env.sw.evaluate(async (winId) => {
     const b = globalThis.__bend;
     const behavior = await chrome.sidePanel.getPanelBehavior();
+    await b.panelsReady;
     b.openPanels.add(winId);
+    await chrome.storage.session.set({ openPanels: [winId] });
     b.togglePanel(winId);
-    return { canToggle: b.CAN_TOGGLE, onClick: behavior.openPanelOnActionClick, stillOpen: b.openPanels.has(winId) };
+    await new Promise((r) => setTimeout(r, 100));
+    const saved = (await chrome.storage.session.get('openPanels')).openPanels;
+    return { canToggle: b.CAN_TOGGLE, onClick: behavior.openPanelOnActionClick, stillOpen: b.openPanels.has(winId), saved };
   }, env.winId);
   assert.equal(res.canToggle, true);
   assert.equal(res.onClick, false, 'Bend handles the toolbar click itself');
   assert.equal(res.stillOpen, false, 'toggling an open panel closes it');
+  assert.deepEqual(res.saved, [], 'open panels are remembered across worker restarts');
 });
 
 test('new tabs appear in Today', async () => {

@@ -526,32 +526,54 @@ ensureAlarm();
 // us when one opens or closes; older versions fall back to Chrome's open-only action click.
 
 const CAN_TOGGLE = !!(chrome.sidePanel?.close && chrome.sidePanel?.onOpened && chrome.sidePanel?.onClosed);
+// Windows whose panel is open. Mirrored to session storage, because the worker can restart while
+// a panel stays open (and side panel contexts don't report their window).
 const openPanels = new Set();
+const PANELS_KEY = 'openPanels';
+let panelsLoaded = false;
+const panelsReady = chrome.storage.session.get(PANELS_KEY)
+  .then((r) => { (r[PANELS_KEY] || []).forEach((id) => openPanels.add(id)); })
+  .catch(() => {})
+  .finally(() => { panelsLoaded = true; });
+const savePanels = () => chrome.storage.session.set({ [PANELS_KEY]: [...openPanels] }).catch(() => {});
 
 if (CAN_TOGGLE) {
   chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false }).catch(() => {});
-  chrome.sidePanel.onOpened.addListener((info) => { if (info.tabId === undefined) openPanels.add(info.windowId); });
-  chrome.sidePanel.onClosed.addListener((info) => { if (info.tabId === undefined) openPanels.delete(info.windowId); });
-  chrome.windows.onRemoved.addListener((windowId) => openPanels.delete(windowId));
-  // The worker may have restarted while panels were open: recover them.
-  chrome.runtime.getContexts?.({ contextTypes: ['SIDE_PANEL'] })
-    .then((contexts) => contexts.forEach((c) => c.windowId >= 0 && openPanels.add(c.windowId)))
-    .catch(() => {});
+  chrome.sidePanel.onOpened.addListener((info) => {
+    if (info.tabId !== undefined) return;
+    panelsReady.then(() => { openPanels.add(info.windowId); savePanels(); });
+  });
+  chrome.sidePanel.onClosed.addListener((info) => {
+    if (info.tabId !== undefined) return;
+    panelsReady.then(() => { openPanels.delete(info.windowId); savePanels(); });
+  });
+  chrome.windows.onRemoved.addListener((windowId) => {
+    panelsReady.then(() => { if (openPanels.delete(windowId)) savePanels(); });
+  });
   chrome.action.onClicked.addListener((tab) => togglePanel(tab?.windowId));
 } else {
   chrome.sidePanel?.setPanelBehavior?.({ openPanelOnActionClick: true }).catch(() => {});
 }
 
-// Must stay synchronous up to sidePanel.open, which only works inside the user gesture.
+// sidePanel.open only works synchronously inside the user gesture, so it can't wait for storage.
+// If the worker just woke and hasn't read which panels are open yet, open (a no-op when the panel
+// is already open), then close it once we learn it was already open.
 function togglePanel(windowId) {
   if (windowId === undefined) return;
-  if (openPanels.has(windowId)) {
-    openPanels.delete(windowId);
-    chrome.sidePanel.close({ windowId }).catch(() => {});
-  } else {
+  if (!panelsLoaded) {
     chrome.sidePanel.open({ windowId }).catch(() => {});
+    panelsReady.then(() => { if (openPanels.has(windowId)) closePanel(windowId); });
+    return;
   }
+  if (openPanels.has(windowId)) closePanel(windowId);
+  else chrome.sidePanel.open({ windowId }).catch(() => {});
+}
+
+function closePanel(windowId) {
+  openPanels.delete(windowId);
+  savePanels();
+  chrome.sidePanel.close({ windowId }).catch(() => {});
 }
 
 // Exposed for tests (Playwright evaluates in the worker).
-globalThis.__bend = { togglePanel, openPanels, CAN_TOGGLE, enqueue, sweep, runTidy, dispatch, runUndo, openInSplit, get state() { return { local, session }; } };
+globalThis.__bend = { togglePanel, openPanels, panelsReady, CAN_TOGGLE, enqueue, sweep, runTidy, dispatch, runUndo, openInSplit, get state() { return { local, session }; } };
