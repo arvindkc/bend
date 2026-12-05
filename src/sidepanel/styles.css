@@ -144,12 +144,14 @@ kbd { font: 500 10.5px/1 var(--font); }
 
 /* ---------- Space header ---------- */
 .space-header {
-  display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 4px 0 8px; margin-top: 2px;
-  font-weight: 650; font-size: 13.5px; letter-spacing: -.005em;
+  display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 2px 0 10px; margin-top: 4px;
+  font-weight: 600; font-size: 11.5px; letter-spacing: .01em; color: var(--text-3);
 }
-.space-icon { font-size: 15px; width: 18px; text-align: center; }
-.space-name { flex: 1; }
-.space-header .icon-btn { opacity: 0; }
+.space-icon { font-size: 11px; width: 14px; text-align: center; line-height: 1; opacity: .85; }
+.space-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.space-header .rename { height: 20px; font-size: 11.5px; color: var(--text); }
+.space-header .icon-btn { opacity: 0; width: 20px; height: 20px; }
+.space-header:hover, .space-header:focus-within { color: var(--text-2); }
 .space-header:hover .icon-btn, .space-header .icon-btn:focus-visible { opacity: 1; }
 
 /* ---------- Rows ---------- */
@@ -235,14 +237,14 @@ kbd { font: 500 10.5px/1 var(--font); }
 
 .pinned-drop { height: 8px; border-radius: 9px; transition: height .15s, background .15s; }
 .pinned-drop.empty {
-  height: 40px; margin: 2px 0; display: flex; align-items: center; justify-content: center; gap: 6px;
-  color: var(--text-3); font-size: 12px; border: 1.5px dashed var(--line);
+  height: 30px; margin: 2px 0; display: flex; align-items: center; justify-content: center; gap: 6px;
+  color: var(--text-3); font-size: 11.5px; border: 1.5px dashed var(--line);
 }
 .is-dragging .pinned-drop:not(.empty) { height: 22px; }
 .pinned-drop.drop-inside { background: var(--accent-soft); border-color: var(--accent); }
 
 /* ---------- Today ---------- */
-.divider { display: flex; align-items: center; gap: 6px; height: 30px; margin: 10px 2px 2px; border-radius: 8px; }
+.divider { display: flex; align-items: center; gap: 6px; height: 30px; margin: 6px 2px 2px; border-radius: 8px; }
 .divider-line { flex: 1; height: 1px; background: var(--line); }
 .divider-label { font-size: 11px; font-weight: 650; text-transform: uppercase; letter-spacing: .06em; color: var(--text-3); }
 .divider.drop-inside { background: var(--accent-soft); }
