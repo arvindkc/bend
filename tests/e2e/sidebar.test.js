@@ -252,6 +252,49 @@ test('spaces keep their own Today tabs', async () => {
   assert.equal(await panel.locator('.today-list .row.tab', { hasText: 'Work doc' }).count(), 0);
 });
 
+test('two-finger swipe moves between Spaces, following the fingers; small or vertical swipes do not', async () => {
+  // Starts in the first Space (Personal) with a second one (Work) to its right.
+  const main = panel.locator('main.scroll');
+  const box = await main.boundingBox();
+  await panel.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  const spaceName = () => panel.locator('.space-name').textContent();
+  const swipe = async (dx, dy = 0, steps = 8) => { for (let i = 0; i < steps; i++) { await panel.mouse.wheel(dx / steps, dy / steps); await sleep(12); } };
+  const first = await spaceName();
+
+  // Vertical scrolling is left alone.
+  await swipe(0, 300);
+  await sleep(300);
+  assert.equal(await spaceName(), first);
+  assert.equal(await main.evaluate((el) => el.style.transform), '');
+
+  // A short sideways swipe drags the content, then springs back.
+  await swipe(40);
+  assert.match(await main.evaluate((el) => el.style.transform), /translateX\(-/, 'content follows the fingers');
+  await sleep(700);
+  assert.equal(await spaceName(), first, 'short swipe does not switch');
+  assert.equal(await main.evaluate((el) => el.style.transform), '', 'springs back');
+
+  // Swiping left past the edge has nowhere to go and springs back too.
+  await swipe(-200);
+  await sleep(700);
+  assert.equal(await spaceName(), first);
+
+  // A full swipe goes to the next Space, and back.
+  await swipe(200);
+  await panel.locator('.space-name', { hasText: 'Work' }).waitFor();
+  await sleep(500);
+  await swipe(-200);
+  await waitFor(async () => (await spaceName()) === first, 'swipe back to the first Space');
+  await sleep(400);
+
+  // Keyboard: Alt/Ctrl + arrows (and + 1-9) switch too.
+  await main.click({ position: { x: 5, y: 5 } }).catch(() => {});
+  await panel.keyboard.press(process.platform === 'darwin' ? 'Control+ArrowRight' : 'Alt+ArrowRight');
+  await panel.locator('.space-name', { hasText: 'Work' }).waitFor();
+  await panel.keyboard.press(process.platform === 'darwin' ? 'Control+1' : 'Alt+1');
+  await waitFor(async () => (await spaceName()) === first, 'shortcut back to the first Space');
+});
+
 test('auto-archive closes idle Today tabs into the Archive', async () => {
   await env.sw.evaluate(async (winId) => {
     await globalThis.__bend.enqueue(() => globalThis.__bend.dispatch({ type: 'updateSettings', patch: { archiveAfterMinutes: 60 } }, winId));

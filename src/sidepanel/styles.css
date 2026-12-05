@@ -108,10 +108,11 @@ kbd { font: 500 10.5px/1 var(--font); }
 
 /* ---------- Scroll area ---------- */
 .scroll { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 6px 8px 16px; scrollbar-width: thin; scrollbar-color: var(--press) transparent; }
-.slide-from-right { animation: slideR .28s var(--ease); }
-.slide-from-left { animation: slideL .28s var(--ease); }
-@keyframes slideR { from { opacity: .2; transform: translateX(28px); } to { opacity: 1; transform: none; } }
-@keyframes slideL { from { opacity: .2; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+.slide-from-right { animation: slideR .34s cubic-bezier(.2, .9, .25, 1.04); }
+.slide-from-left { animation: slideL .34s cubic-bezier(.2, .9, .25, 1.04); }
+@keyframes slideR { from { opacity: .35; transform: translateX(var(--enter, 28px)); } to { opacity: 1; transform: none; } }
+@keyframes slideL { from { opacity: .35; transform: translateX(calc(-1 * var(--enter, 28px))); } to { opacity: 1; transform: none; } }
+.scroll { overscroll-behavior-x: none; }
 
 /* ---------- Favorites ---------- */
 .favorites {
@@ -279,6 +280,7 @@ kbd { font: 500 10.5px/1 var(--font); }
 .space-dot:hover { background: var(--hover); opacity: 1; filter: none; }
 .space-dot.active { opacity: 1; filter: none; background: hsl(var(--h) var(--sat) 55% / .18); }
 .space-dot .space-emoji { font-size: 15px; }
+.space-dot.peek { opacity: calc(.55 + var(--peek, 0) * .45); filter: none; transform: scale(calc(1 + var(--peek, 0) * .12)); background: hsl(var(--h) var(--sat) 55% / calc(var(--peek, 0) * .12)); }
 .space-dot.drop-inside { background: var(--accent-soft); transform: scale(1.12); opacity: 1; filter: none; }
 
 /* ---------- Left-side tip ---------- */
