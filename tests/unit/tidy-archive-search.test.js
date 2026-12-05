@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { tidy, titleWords, duplicates } from '../../src/lib/tidy.js';
+import { tidy, tidyWindow, titleWords, duplicates } from '../../src/lib/tidy.js';
 import { dueForArchive, msUntilArchive } from '../../src/lib/archive.js';
 import { score, rank, highlight } from '../../src/lib/search.js';
 import { describeMinutes } from '../../src/lib/time.js';
@@ -37,6 +37,19 @@ describe('tidy', () => {
     const first = tidy(tabs);
     const second = tidy(tabs, first.groups);
     assert.equal(second.changed, false);
+  });
+
+  test('tidyWindow keeps groups and order from other windows in the same Space', () => {
+    // Window A already tidied tabs 1 and 2; window B now tidies tabs 3 and 4.
+    const existing = [{ id: 'gA', name: 'GitHub', key: 'github.com', custom: false, collapsed: false, tabIds: [1, 2] }];
+    const tabsB = [t(3, 'https://github.com/x', 'x'), t(4, 'https://github.com/y', 'y')];
+    const { groups, order } = tidyWindow(tabsB, existing, [1, 2, 9]);
+    const a = groups.find((g) => g.tabIds.includes(1));
+    const b = groups.find((g) => g.tabIds.includes(3));
+    assert.deepEqual(a.tabIds, [1, 2]);
+    assert.deepEqual(b.tabIds, [3, 4]);
+    assert.notEqual(a.id, b.id);
+    assert.deepEqual(order, [3, 4, 1, 2, 9]);
   });
 
   test('titleWords drops stop words, numbers and site names', () => {

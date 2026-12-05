@@ -95,6 +95,30 @@ export function tidy(tabs, existing = [], { minGroupSize = 2 } = {}) {
   return { groups: kept, ungrouped, changed: before !== after };
 }
 
+/**
+ * Tidy one window's Today tabs for a Space without disturbing groups and ordering that belong to
+ * the Space's tabs in other windows (groups and order are stored per Space).
+ * @param {object[]} tabs        this window's Today tabs, in display order
+ * @param {object[]} existing    the Space's current groups (all windows)
+ * @param {number[]} order       the Space's current Today order (all windows)
+ */
+export function tidyWindow(tabs, existing = [], order = []) {
+  const mineIds = new Set(tabs.map((t) => t.id));
+  const mine = existing.map((g) => ({ ...g, tabIds: g.tabIds.filter((id) => mineIds.has(id)) })).filter((g) => g.tabIds.length || g.custom);
+  const others = existing.map((g) => ({ ...g, tabIds: g.tabIds.filter((id) => !mineIds.has(id)) })).filter((g) => g.tabIds.length);
+  const { groups, ungrouped, changed } = tidy(tabs, mine);
+  // A group spanning two windows is split; the other window's half keeps its own id.
+  const used = new Set(groups.map((g) => g.id));
+  const kept = others.map((g) => (used.has(g.id) ? { ...g, id: uid() } : g));
+  const otherOrder = order.filter((id) => !mineIds.has(id));
+  return {
+    groups: [...groups, ...kept],
+    mineGroups: groups,
+    order: [...ungrouped, ...groups.flatMap((g) => g.tabIds), ...otherOrder],
+    changed,
+  };
+}
+
 /** Find exact duplicate tabs (same URL); keeps the first (most recent in Today order). */
 export function duplicates(tabs) {
   const seen = new Map();

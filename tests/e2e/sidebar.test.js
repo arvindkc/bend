@@ -164,3 +164,25 @@ test('Clear Today archives everything and Undo brings it back', async () => {
   await panel.locator('.toast-undo').last().click();
   await waitFor(async () => (await tabsInMain()).length >= before, 'tabs to come back');
 });
+
+test('Undo is refused after a later change, so it never discards newer saved items', async () => {
+  const res = await env.sw.evaluate(async (winId) => {
+    const b = globalThis.__bend;
+    const tab = await chrome.tabs.create({ url: 'https://gamma.example.com/?t=Gamma', windowId: winId, active: false });
+    await new Promise((r) => setTimeout(r, 300));
+    const other = await chrome.tabs.create({ url: 'https://delta.example.com/?t=Delta', windowId: winId, active: false });
+    await new Promise((r) => setTimeout(r, 300));
+    const archived = await b.enqueue(() => b.dispatch({ type: 'archiveTab', tabId: tab.id }, winId));
+    const cleared = await b.enqueue(() => b.dispatch({ type: 'deleteArchived', id: b.state.local.archive[0].id }, winId));
+    const pinned = await b.enqueue(() => b.dispatch({ type: 'pinTab', tabId: other.id }, winId));
+    // deleteNode is undoable; pin something after it, then try to undo the delete.
+    const del = await b.enqueue(() => b.dispatch({ type: 'deleteNode', nodeId: pinned.result }, winId));
+    const later = await chrome.tabs.create({ url: 'https://eps.example.com/?t=Eps', windowId: winId, active: false });
+    await new Promise((r) => setTimeout(r, 300));
+    const pinned2 = await b.enqueue(() => b.dispatch({ type: 'pinTab', tabId: later.id }, winId));
+    const undo = await b.enqueue(() => b.runUndo(del.undoId));
+    return { archived: !!archived, cleared: !!cleared, undoOk: undo?.ok, stillPinned: !!b.state.local.nodes[pinned2.result] };
+  }, env.winId);
+  assert.equal(res.stillPinned, true);
+  assert.equal(res.undoOk, false);
+});

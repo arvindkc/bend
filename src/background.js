@@ -9,7 +9,7 @@ import {
   todayTabs, windowSpaceId, nodeForTab, spaceOfNode, tabSpaceId, uid, locate,
 } from './lib/state.js';
 import { dueForArchive } from './lib/archive.js';
-import { tidy } from './lib/tidy.js';
+import { tidyWindow } from './lib/tidy.js';
 
 const ARCHIVE_ALARM = 'bend-archive-sweep';
 const UNDO_WINDOW_MS = 15000;
@@ -134,6 +134,8 @@ async function dispatch(action, windowId) {
   const closed = await runEffects(res.effects);
   for (const t of closed) session = onTabRemoved(session, t.id);
   let undoId = null;
+  // Undo restores a snapshot, so any later change to saved data makes the old snapshot unsafe.
+  if (undo && !res.undoable && JSON.stringify(res.local) !== JSON.stringify(prev.local)) undo = null;
   if (res.undoable) {
     undoId = uid();
     undo = { id: undoId, at: Date.now(), local: prev.local, session: prev.session, closed, windowId };
@@ -163,6 +165,8 @@ async function runUndo(id) {
   const mapId = (id) => idMap.get(id) ?? (liveIds.has(id) ? id : null);
   for (const key of Object.keys(session.todayOrder)) session.todayOrder[key] = session.todayOrder[key].map(mapId).filter((v) => v !== null);
   for (const key of Object.keys(session.groups)) session.groups[key] = session.groups[key].map((g) => ({ ...g, tabIds: g.tabIds.map(mapId).filter((v) => v !== null) }));
+  // Drop bindings to items the restored snapshot doesn't have.
+  for (const nodeId of Object.keys(session.bindings)) if (!local.nodes[nodeId]) delete session.bindings[nodeId];
   for (const [nodeId, tabId] of Object.entries(prevSession.bindings)) {
     const mapped = mapId(tabId);
     if (mapped !== null && local.nodes[nodeId]) session.bindings[nodeId] = mapped;
@@ -183,13 +187,12 @@ async function runTidy(windowId, spaceId) {
   const sId = spaceId || windowSpaceId(local, session, windowId);
   const list = todayTabs(local, session, tabs, windowId, sId).filter((t) => !t.pinned);
   if (list.length < 2) return { ok: true, toast: 'Nothing to tidy yet' };
-  const existing = session.groups[sId] || [];
-  const { groups, ungrouped, changed } = tidy(list, existing);
+  // Only this window's tabs are regrouped; other windows showing the same Space keep theirs.
+  const { groups, mineGroups, order, changed } = tidyWindow(list, session.groups[sId] || [], session.todayOrder[sId] || []);
   if (!changed) return { ok: true, toast: 'Already tidy' };
-  if (local.settings.tidyUseOnDeviceAI) await nameGroupsWithAI(groups, new Map(list.map((t) => [t.id, t])));
-  // Ungrouped tabs first (newest), then groups, which is how the panel renders them.
-  const order = [...ungrouped, ...groups.flatMap((g) => g.tabIds)];
-  const res = await dispatch({ type: 'setGroups', spaceId: sId, groups, order, undoable: true, toast: `Tidied into ${groups.length} group${groups.length === 1 ? '' : 's'}` }, windowId);
+  if (local.settings.tidyUseOnDeviceAI) await nameGroupsWithAI(mineGroups, new Map(list.map((t) => [t.id, t])));
+  const n = mineGroups.length;
+  const res = await dispatch({ type: 'setGroups', spaceId: sId, groups, order, undoable: true, toast: `Tidied into ${n} group${n === 1 ? '' : 's'}` }, windowId);
   syncNativeGroups(windowId).catch(() => {});
   return res;
 }
@@ -243,6 +246,12 @@ async function syncNativeGroups(windowId) {
 
 async function sweep() {
   const tabs = await allTabs();
+  // Keep active tabs' "last used" fresh. Tabs are never archived while active, and this makes
+  // sure one that was active for a long time isn't archived right after you switch away, even if
+  // the worker restarted in between and missed the switch.
+  const now = Date.now();
+  for (const t of tabs) if (t.active) session.lastActive[t.id] = now;
+  await save({ l: false });
   const ids = dueForArchive({ tabs, session, settings: local.settings, now: Date.now() });
   if (!ids.length) {
     const before = local.archive.length;
@@ -454,4 +463,4 @@ ensureAlarm();
 chrome.sidePanel?.setPanelBehavior?.({ openPanelOnActionClick: true }).catch(() => {});
 
 // Exposed for tests (Playwright evaluates in the worker).
-globalThis.__bend = { enqueue, sweep, runTidy, dispatch, get state() { return { local, session }; } };
+globalThis.__bend = { enqueue, sweep, runTidy, dispatch, runUndo, get state() { return { local, session }; } };
