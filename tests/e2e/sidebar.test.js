@@ -34,6 +34,23 @@ async function waitFor(fn, label, timeout = 5000) {
   }
 }
 
+test('first run: the panel shows how to move Bend to the left, once', async () => {
+  const tip = panel.locator('.left-tip');
+  await tip.getByText('Put Bend on the left').waitFor();
+  await tip.getByRole('button', { name: 'Open Chrome settings' }).click();
+  await waitFor(async () => (await env.sw.evaluate(() => chrome.tabs.query({}))).some((t) => (t.pendingUrl || t.url).startsWith('chrome://settings/appearance')), 'Chrome appearance settings to open');
+  await env.sw.evaluate(async () => {
+    const tabs = await chrome.tabs.query({});
+    await chrome.tabs.remove(tabs.filter((t) => (t.pendingUrl || t.url).startsWith('chrome://settings')).map((t) => t.id));
+  });
+  await tip.getByRole('button', { name: 'Not now' }).click();
+  await waitFor(async () => (await panel.locator('.left-tip').count()) === 0, 'tip to go away');
+  await panel.reload();
+  await panel.waitForSelector('.scroll');
+  await sleep(300);
+  assert.equal(await panel.locator('.left-tip').count(), 0, 'stays dismissed');
+});
+
 test('new tabs appear in Today', async () => {
   await openTabs(env, [url('alpha.example.com', 'Alpha page'), url('beta.example.com', 'Beta page')]);
   await panel.getByText('Alpha page').waitFor();
