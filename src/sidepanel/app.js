@@ -11,6 +11,7 @@ import { ArchivePage, SettingsPage, SpaceEditor } from './pages.js';
 import { MenuHost, openMenu } from './menu.js';
 import { LeftTip, ToggleTip, usePanelSide } from './lefttip.js';
 import { dropTarget, useIndicator, indicatorClass } from './dnd.js';
+import { attachSwipe, entranceFrom } from './swipe.js';
 
 const SPACE_KEY = isMac ? 'Ctrl' : 'Alt';
 
@@ -38,7 +39,10 @@ function App() {
   const [editingSpace, setEditingSpace] = useState(null);
   const side = usePanelSide();
   const [slide, setSlide] = useState('');
+  const [enter, setEnter] = useState(null);
   const prevSpace = useRef(null);
+  const mainRef = useRef(null);
+  const swipeCarry = useRef(null);
 
   const view = useMemo(() => (store.ready ? buildView(store) : null), [store]);
   const theme = useTheme(store.local?.settings.theme || 'system');
@@ -65,9 +69,26 @@ function App() {
       const a = view.spaces.findIndex((s) => s.id === prev);
       const b = view.spaces.findIndex((s) => s.id === view.spaceId);
       setSlide(b > a ? 'slide-from-right' : 'slide-from-left');
+      // After a swipe, the new Space continues the motion instead of starting from rest.
+      const from = entranceFrom(swipeCarry.current);
+      setEnter(from === null ? null : Math.abs(from));
+      swipeCarry.current = null;
     }
     prevSpace.current = view.spaceId;
   }, [view?.spaceId]);
+
+  // Two-finger swipe over the Space content (re-attached as the content remounts per Space).
+  const swipeCtx = useRef({});
+  useEffect(() => {
+    const el = mainRef.current;
+    if (!el) return;
+    return attachSwipe(el,
+      () => {
+        const v = swipeCtx.current.view;
+        return { index: v.spaces.findIndex((s) => s.id === v.spaceId), count: v.spaces.length };
+      },
+      (delta, carry) => { swipeCarry.current = carry; swipeCtx.current.switchBy(delta); });
+  }, [view?.spaceId, page]);
 
   // Keyboard handling lives on window so it works wherever focus is (including <body>).
   const keyCtx = useRef({});
@@ -87,6 +108,7 @@ function App() {
     if (next) send({ type: 'switchSpace', spaceId: next.id });
   };
   switchByRef.current = switchBy;
+  swipeCtx.current = { view, switchBy };
 
   const editSpace = (e, space = view.space) => {
     openMenu(e, [
@@ -117,8 +139,8 @@ function App() {
 
     ${page === 'main' && html`
       <${TopBar} view=${view} onOpenCmd=${(initial) => setCmd({ initial })} />
-      <main class=${`scroll ${slide}`} key=${view.spaceId} onAnimationEnd=${() => setSlide('')}
-        onWheel=${(e) => onWheel(e, switchBy)}>
+      <main ref=${mainRef} class=${`scroll ${slide}`} key=${view.spaceId} style=${enter ? `--enter:${Math.round(enter)}px` : ''}
+        onAnimationEnd=${(e) => { if (e.target === e.currentTarget) { setSlide(''); setEnter(null); } }}>
         <${Favorites} view=${view} />
         <${SpaceHeader} view=${view} onEditSpace=${editSpace} />
         <${Pinned} view=${view} />
@@ -136,20 +158,6 @@ function App() {
     <${MenuHost} />
     <${Toasts} />
   </div>`;
-}
-
-let wheelAcc = 0;
-let wheelLock = 0;
-function onWheel(e, switchBy) {
-  // Horizontal two-finger swipe switches Spaces.
-  if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) * 1.5) return;
-  if (Date.now() < wheelLock) return;
-  wheelAcc += e.deltaX;
-  if (Math.abs(wheelAcc) > 90) {
-    switchBy(wheelAcc > 0 ? 1 : -1);
-    wheelAcc = 0;
-    wheelLock = Date.now() + 550;
-  }
 }
 
 function onKeyDown(e, { view, setCmd, page, setPage, cmd, switchBy }) {
