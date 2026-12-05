@@ -80,6 +80,17 @@ describe('auto-archive', () => {
     assert.deepEqual(dueForArchive({ tabs, session, settings, now }), [1]);
   });
 
+  test('never archives the tab shown in split view beside the active tab', () => {
+    const now = 10 * H;
+    const tabs = [
+      { ...base, id: 1, active: true, splitViewId: 7, lastAccessed: now },
+      { ...base, id: 2, splitViewId: 7, lastAccessed: now - 5 * H },
+      { ...base, id: 3, splitViewId: 8, lastAccessed: now - 5 * H },
+      { ...base, id: 4, splitViewId: -1, lastAccessed: now - 5 * H },
+    ];
+    assert.deepEqual(dueForArchive({ tabs, session: { bindings: {} }, settings, now }), [3, 4]);
+  });
+
   test('uses the most recent of lastAccessed and tracked activity', () => {
     const now = 10 * H;
     const tabs = [{ ...base, id: 1, lastAccessed: now - 5 * H }];

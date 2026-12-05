@@ -17,8 +17,11 @@ export function dueForArchive({ tabs, session, settings, now }) {
   if (!minutes || minutes <= 0) return [];
   const limit = minutes * MINUTE;
   const bound = new Set(Object.values(session.bindings || {}));
+  // A tab showing in split view beside the active tab is on screen, so it counts as in use.
+  const visibleSplits = new Set(tabs.filter((t) => t.active && typeof t.splitViewId === 'number' && t.splitViewId !== -1).map((t) => t.splitViewId));
   return tabs.filter((t) => {
     if (bound.has(t.id) || t.active || t.audible || t.pinned) return false;
+    if (visibleSplits.has(t.splitViewId)) return false;
     const used = lastUsed(t, session);
     if (!used) return false;
     // Blank new-tab pages are archived on the same clock; they are just not recorded.

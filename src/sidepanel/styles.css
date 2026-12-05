@@ -160,6 +160,8 @@ kbd { font: 500 10.5px/1 var(--font); }
 .row.active { background: var(--surface); box-shadow: var(--shadow); }
 .row .label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row-icon { width: 16px; height: 16px; display: grid; place-items: center; flex: none; color: var(--text-2); position: relative; }
+.row.split-partner { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.split-badge { display: grid; place-items: center; color: var(--accent); flex: none; }
 .row.unloaded .row-icon { opacity: .6; }
 .row.unloaded .label { color: var(--text-2); }
 .row.discarded .label { color: var(--text-2); }
@@ -349,6 +351,9 @@ kbd { font: 500 10.5px/1 var(--font); }
 .cmd-title, .cmd-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cmd-sub { font-size: 11.5px; color: var(--text-3); }
 .cmd-hint { font-size: 11px; color: var(--text-3); white-space: nowrap; }
+.cmd-mode { display: inline-flex; align-items: center; gap: 5px; flex: none; padding: 3px 8px; border-radius: 7px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 600; }
+.cmd-footer { display: flex; gap: 14px; padding: 7px 12px; border-top: 1px solid var(--line); color: var(--text-3); font-size: 11px; }
+.cmd-footer kbd { padding: 1px 5px; border-radius: 4px; background: var(--hover); margin-right: 3px; }
 .cmd-empty { padding: 16px; text-align: center; color: var(--text-3); }
 mark { background: var(--accent-soft); color: inherit; border-radius: 3px; padding: 0 1px; }
 

@@ -2,7 +2,7 @@
 import { html, useEffect, useState } from '../vendor/preact-htm.js';
 import { Icon } from './icons.js';
 import { Favicon, EditableText, editingSig, MOD } from './ui.js';
-import { send, tidyToday, closeDuplicates, getSnapshot } from './store.js';
+import { send, tidyToday, closeDuplicates, getSnapshot, SPLIT_SUPPORTED, splitWith, exitSplit } from './store.js';
 import { draggable, dropTarget, useIndicator, indicatorClass } from './dnd.js';
 import { openMenu } from './menu.js';
 import { msUntilArchive } from '../lib/archive.js';
@@ -31,6 +31,19 @@ const notFolderIntoFavorites = (payload) => !(payload.kind === 'node' && getSnap
 // ---------------------------------------------------------------------------------------------
 // Menus
 
+const inSplit = (t) => typeof t?.splitViewId === 'number' && t.splitViewId !== -1;
+
+/** "Split view with current tab" / "Exit split view" for a row, when Chrome supports it. */
+function splitItem(view, { tab, nodeId }) {
+  if (!SPLIT_SUPPORTED) return null;
+  const active = view.activeTab;
+  if (tab && inSplit(tab) && (tab.id === active?.id || tab.splitViewId === active?.splitViewId)) {
+    return { label: 'Exit split view', icon: 'split', onSelect: () => exitSplit() };
+  }
+  if (!active || tab?.id === active.id) return null;
+  return { label: 'Open in split view', icon: 'split', hint: 'Beside current tab', onSelect: () => splitWith(tab ? { tabId: tab.id } : { nodeId }) };
+}
+
 function spaceMoveItems(view, onPick, excludeId) {
   const others = view.spaces.filter((s) => s.id !== excludeId);
   if (!others.length) return [];
@@ -53,6 +66,7 @@ function nodeMenu(e, it, view, { inFavorites }) {
   }
   openMenu(e, [
     { label: tab ? 'Go to tab' : 'Open', icon: 'arrowRight', onSelect: () => send({ type: 'openNode', nodeId: node.id }) },
+    splitItem(view, { tab, nodeId: node.id }),
     { label: 'Rename', icon: 'edit', hint: 'F2', onSelect: () => editingSig.set(`node:${node.id}`) },
     it.navigatedAway && { label: 'Back to saved page', icon: 'reset', onSelect: () => send({ type: 'resetNode', nodeId: node.id }) },
     it.navigatedAway && { label: 'Save current page here', icon: 'pin', onSelect: () => send({ type: 'updateNodeUrl', nodeId: node.id }) },
@@ -77,6 +91,7 @@ function closeFolderTabs(it) {
 
 function tabMenu(e, tab, view) {
   openMenu(e, [
+    splitItem(view, { tab }),
     { label: 'Pin', icon: 'pin', hint: 'Alt+Shift+D', onSelect: () => send({ type: 'pinTab', tabId: tab.id, index: 0 }) },
     { label: 'Add to favorites', icon: 'star', onSelect: () => send({ type: 'pinTab', tabId: tab.id, container: 'favorites' }) },
     { label: 'Copy link', icon: 'link', onSelect: () => navigator.clipboard.writeText(tab.url || '').catch(() => {}) },
@@ -187,7 +202,7 @@ function LinkRow({ it, view, rowKey, style, drop, ind }) {
   const { node, tab } = it;
   const loading = tab?.status === 'loading';
   return html`<div data-row=${rowKey} tabindex="-1" style=${style}
-      class=${`row link ${it.isActive ? 'active' : ''} ${tab ? 'open' : 'unloaded'} ${indicatorClass(ind, rowKey)}`}
+      class=${`row link ${it.isActive ? 'active' : ''} ${!it.isActive && inSplit(tab) && tab.splitViewId === view.activeTab?.splitViewId ? 'split-partner' : ''} ${tab ? 'open' : 'unloaded'} ${indicatorClass(ind, rowKey)}`}
       title=${`${it.title}\n${displayUrl(node.url)}`} aria-current=${it.isActive ? 'page' : undefined}
       onClick=${(e) => { if (!e.defaultPrevented) send({ type: 'openNode', nodeId: node.id }); }}
       onAuxClick=${(e) => { if (e.button === 1) send({ type: 'closeNodeTab', nodeId: node.id }); }}
@@ -204,6 +219,7 @@ function LinkRow({ it, view, rowKey, style, drop, ind }) {
     </span>
     <${EditableText} editKey=${rowKey} value=${it.title} placeholder=${node.title} onSave=${(title) => send({ type: 'renameNode', nodeId: node.id, title })} />
     ${it.navigatedAway && html`<span class="sub">/ ${hostname(tab.url)}</span>`}
+    ${inSplit(tab) && html`<span class="split-badge" title="In split view"><${Icon} name="split" size=${12} /></span>`}
     ${tab?.audible && html`<${MuteButton} tab=${tab} />`}
     ${tab && html`<button class="row-action" title="Close tab (stays pinned)" aria-label="Close tab"
       onClick=${(e) => { e.preventDefault(); e.stopPropagation(); send({ type: 'closeNodeTab', nodeId: node.id }); }}>
@@ -283,11 +299,12 @@ function Group({ group, tabs, view, ind, local, session }) {
 function TabRow({ tab, view, ind, local, session, nested }) {
   const key = `tab:${tab.id}`;
   const active = tab.id === view.activeTab?.id;
+  const splitPartner = !active && inSplit(tab) && tab.splitViewId === view.activeTab?.splitViewId;
   const left = local.settings.showArchiveCountdown ? msUntilArchive(tab, session, local.settings, Date.now()) : null;
   const title = tab.title || displayUrl(tab.url) || 'New Tab';
   return html`<li>
     <div data-row=${key} tabindex="-1" style=${nested ? '--depth:1' : ''}
-      class=${`row tab ${active ? 'active' : ''} ${tab.discarded ? 'discarded' : ''} ${indicatorClass(ind, key)}`}
+      class=${`row tab ${active ? 'active' : ''} ${splitPartner ? 'split-partner' : ''} ${tab.discarded ? 'discarded' : ''} ${indicatorClass(ind, key)}`}
       title=${`${title}\n${displayUrl(tab.url)}`} aria-current=${active ? 'page' : undefined}
       onClick=${() => send({ type: 'activateTab', tabId: tab.id })}
       onAuxClick=${(e) => { if (e.button === 1) send({ type: 'closeTab', tabId: tab.id }); }}
@@ -296,7 +313,8 @@ function TabRow({ tab, view, ind, local, session, nested }) {
       ...${dropTarget(key, 'list', (p, pos) => dropIntoToday(p, view.spaceId, { targetTabId: tab.id, after: pos === 'after' }), (p) => p.kind !== 'url')}>
       <span class="row-icon"><${Favicon} url=${tab.url} size=${16} loading=${tab.status === 'loading' && !tab.favIconUrl} /></span>
       <span class="label">${title}</span>
-      ${left !== null && !active && !tab.audible && html`<span class="countdown">${timeLeft(left)}</span>`}
+      ${inSplit(tab) && html`<span class="split-badge" title="In split view"><${Icon} name="split" size=${12} /></span>`}
+      ${left !== null && !active && !splitPartner && !tab.audible && html`<span class="countdown">${timeLeft(left)}</span>`}
       ${(tab.audible || tab.mutedInfo?.muted) && html`<${MuteButton} tab=${tab} />`}
       <button class="row-action" title="Close tab" aria-label="Close tab"
         onClick=${(e) => { e.stopPropagation(); send({ type: 'closeTab', tabId: tab.id }); }}>
