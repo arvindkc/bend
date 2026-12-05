@@ -106,3 +106,24 @@ export function closeDuplicates() {
 export function undo(undoId) {
   return call({ type: 'undo', undoId });
 }
+
+// Hide the sidebar. Chrome 141+ can close it by window; older versions close the panel page itself.
+export function hidePanel() {
+  const windowId = snapshot.windowId;
+  if (chrome.sidePanel?.close && windowId !== undefined) {
+    chrome.sidePanel.close({ windowId }).catch(() => window.close());
+  } else {
+    window.close();
+  }
+}
+
+// The shortcut that shows/hides Bend, as the person set it at chrome://extensions/shortcuts.
+let toggleShortcut = null;
+export async function getToggleShortcut() {
+  if (toggleShortcut !== null) return toggleShortcut;
+  try {
+    const cmds = await chrome.commands.getAll();
+    toggleShortcut = cmds.find((c) => c.name === '_execute_action')?.shortcut || '';
+  } catch { toggleShortcut = ''; }
+  return toggleShortcut;
+}

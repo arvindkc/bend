@@ -274,7 +274,6 @@ function ensureAlarm() {
 // Chrome events
 
 chrome.runtime.onInstalled.addListener(async (details) => {
-  chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
   ensureAlarm();
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({ id: 'bend-pin-page', title: 'Pin this page in Bend', contexts: ['page', 'action'] });
@@ -520,7 +519,39 @@ async function closeDuplicates(windowId) {
 
 // Make sure the alarm exists even if the worker was updated without onInstalled/onStartup.
 ensureAlarm();
-chrome.sidePanel?.setPanelBehavior?.({ openPanelOnActionClick: true }).catch(() => {});
+
+// ---------------------------------------------------------------------------------------------
+// Show / hide the sidebar. The toolbar icon and its shortcut (Alt+Shift+B, changeable at
+// chrome://extensions/shortcuts) toggle the panel. Chrome 142+ can close a side panel and tell
+// us when one opens or closes; older versions fall back to Chrome's open-only action click.
+
+const CAN_TOGGLE = !!(chrome.sidePanel?.close && chrome.sidePanel?.onOpened && chrome.sidePanel?.onClosed);
+const openPanels = new Set();
+
+if (CAN_TOGGLE) {
+  chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false }).catch(() => {});
+  chrome.sidePanel.onOpened.addListener((info) => { if (info.tabId === undefined) openPanels.add(info.windowId); });
+  chrome.sidePanel.onClosed.addListener((info) => { if (info.tabId === undefined) openPanels.delete(info.windowId); });
+  chrome.windows.onRemoved.addListener((windowId) => openPanels.delete(windowId));
+  // The worker may have restarted while panels were open: recover them.
+  chrome.runtime.getContexts?.({ contextTypes: ['SIDE_PANEL'] })
+    .then((contexts) => contexts.forEach((c) => c.windowId >= 0 && openPanels.add(c.windowId)))
+    .catch(() => {});
+  chrome.action.onClicked.addListener((tab) => togglePanel(tab?.windowId));
+} else {
+  chrome.sidePanel?.setPanelBehavior?.({ openPanelOnActionClick: true }).catch(() => {});
+}
+
+// Must stay synchronous up to sidePanel.open, which only works inside the user gesture.
+function togglePanel(windowId) {
+  if (windowId === undefined) return;
+  if (openPanels.has(windowId)) {
+    openPanels.delete(windowId);
+    chrome.sidePanel.close({ windowId }).catch(() => {});
+  } else {
+    chrome.sidePanel.open({ windowId }).catch(() => {});
+  }
+}
 
 // Exposed for tests (Playwright evaluates in the worker).
-globalThis.__bend = { enqueue, sweep, runTidy, dispatch, runUndo, openInSplit, get state() { return { local, session }; } };
+globalThis.__bend = { togglePanel, openPanels, CAN_TOGGLE, enqueue, sweep, runTidy, dispatch, runUndo, openInSplit, get state() { return { local, session }; } };

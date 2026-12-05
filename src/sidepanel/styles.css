@@ -95,6 +95,7 @@ kbd { font: 500 10.5px/1 var(--font); }
 /* ---------- Top bar ---------- */
 .topbar { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px 4px; }
 .nav-btns { display: flex; gap: 2px; }
+.nav-spacer { flex: 1; }
 .address {
   display: flex; align-items: center; gap: 8px; width: 100%; height: 34px; padding: 0 10px;
   border: 0; border-radius: 10px; background: var(--hover); color: var(--text-2); text-align: left;
@@ -275,7 +276,7 @@ kbd { font: 500 10.5px/1 var(--font); }
 .space-dot.drop-inside { background: var(--accent-soft); transform: scale(1.12); opacity: 1; filter: none; }
 
 /* ---------- Left-side tip ---------- */
-.left-tip {
+.left-tip, .toggle-tip {
   margin: 8px 8px 2px; padding: 14px 14px 12px; border-radius: 14px; background: var(--surface-solid);
   box-shadow: var(--shadow); border: 1px solid var(--line); animation: up .3s var(--ease);
 }
@@ -294,6 +295,12 @@ kbd { font: 500 10.5px/1 var(--font); }
 .left-tip-check { width: 24px; height: 24px; border-radius: 12px; display: grid; place-items: center; background: var(--accent); color: white; }
 
 /* A tiny browser window whose side panel slides from the right edge to the left. */
+.toggle-tip { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; }
+.toggle-tip p { flex: 1; margin: 0; color: var(--text-2); font-size: 12px; line-height: 1.5; }
+.toggle-tip a { color: var(--accent); }
+.toggle-tip .text-btn { flex: none; margin-top: -2px; }
+.toggle-tip-icon { flex: none; width: 24px; height: 24px; border-radius: 12px; display: grid; place-items: center; background: var(--hover); color: var(--text-2); }
+.kbd-inline { font-weight: 600; color: var(--text); white-space: nowrap; }
 .left-tip-art { display: grid; place-items: center; margin-bottom: 12px; }
 .mini-window { width: 150px; height: 84px; border-radius: 9px; background: var(--bg-1); border: 1px solid var(--line); overflow: hidden; box-shadow: var(--shadow); }
 .mini-bar { height: 13px; display: flex; gap: 3px; align-items: center; padding: 0 6px; background: var(--hover); }

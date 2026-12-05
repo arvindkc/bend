@@ -30,7 +30,7 @@
   "commands": {
     "_execute_action": {
       "suggested_key": { "default": "Alt+Shift+B", "mac": "Alt+Shift+B" },
-      "description": "Open or close the Bend sidebar"
+      "description": "Show or hide the Bend sidebar"
     },
     "open-command-bar": {
       "suggested_key": { "default": "Alt+Shift+K", "mac": "Alt+Shift+K" },

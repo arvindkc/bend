@@ -41,6 +41,7 @@ export function defaultSettings() {
     searchHistory: false,
     showArchiveCountdown: true,
     sideHintDismissed: false,
+    toggleHintDismissed: false,
     onboarded: false,
   };
 }

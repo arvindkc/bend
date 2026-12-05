@@ -6,7 +6,7 @@
 // is shown once with the same steps.
 import { html, useEffect, useState } from '../vendor/preact-htm.js';
 import { Icon } from './icons.js';
-import { send } from './store.js';
+import { send, getToggleShortcut } from './store.js';
 
 export const CHROME_APPEARANCE_URL = 'chrome://settings/appearance';
 
@@ -88,5 +88,25 @@ export function LeftTip({ side, dismissed }) {
       </button>
       <button class="text-btn" onClick=${dismiss}>${side === 'unknown' ? 'Done' : 'Not now'}</button>
     </div>
+  </section>`;
+}
+
+// Second first-run tip, once Bend is settled on a side: how to hide and bring it back.
+export const CAN_HIDE_FROM_SHORTCUT = typeof chrome.sidePanel?.close === 'function' && !!chrome.sidePanel?.onClosed;
+
+export function ToggleTip({ show }) {
+  const [keys, setKeys] = useState('');
+  useEffect(() => { getToggleShortcut().then(setKeys); }, []);
+  if (!show) return null;
+  const done = () => send({ type: 'updateSettings', patch: { toggleHintDismissed: true } });
+  return html`<section class="toggle-tip" role="note">
+    <span class="toggle-tip-icon" aria-hidden="true"><${Icon} name="panelLeft" size=${16} /></span>
+    <p>
+      Hide Bend with the sidebar button just below${CAN_HIDE_FROM_SHORTCUT ? ', or the Bend icon in the toolbar' : ''}.
+      ${keys
+        ? html` <b class="kbd-inline">${keys}</b> ${CAN_HIDE_FROM_SHORTCUT ? 'shows and hides it' : 'brings it back'} from anywhere.`
+        : html` Set a shortcut to bring it back at <a href="#" onClick=${(e) => { e.preventDefault(); chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }); }}>Chrome shortcuts</a>.`}
+    </p>
+    <button class="text-btn" onClick=${done}>Got it</button>
   </section>`;
 }

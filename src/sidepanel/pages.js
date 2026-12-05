@@ -196,7 +196,7 @@ export function SettingsPage({ local, onBack, panelSide }) {
       <li><span>Switch space</span><span class="kbd"><kbd>${MOD}</kbd><kbd>1–9</kbd></span></li>
       <li><span>Rename selected</span><span class="kbd"><kbd>F2</kbd></span></li>
       <li><span>Move through the list</span><span class="kbd"><kbd>↑</kbd><kbd>↓</kbd></span></li>
-      <li><span>Open / close Bend</span><span class="kbd"><kbd>Alt</kbd><kbd>Shift</kbd><kbd>B</kbd></span></li>
+      <li><span>Show / hide Bend</span><span class="kbd"><kbd>Alt</kbd><kbd>Shift</kbd><kbd>B</kbd></span></li>
       <li><span>Command bar (anywhere)</span><span class="kbd"><kbd>Alt</kbd><kbd>Shift</kbd><kbd>K</kbd></span></li>
       <li><span>Pin / unpin current tab</span><span class="kbd"><kbd>Alt</kbd><kbd>Shift</kbd><kbd>D</kbd></span></li>
       <li><span>Tidy Today</span><span class="kbd"><kbd>Alt</kbd><kbd>Shift</kbd><kbd>T</kbd></span></li>

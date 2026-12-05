@@ -38,7 +38,7 @@ Bend has no servers, no accounts, no analytics and no remote code. Your Spaces, 
 
 TIPS
 • Want the sidebar on the left? Chrome decides the side: Settings → Appearance → Side panel → Show on left. Bend shows you the way the first time.
-• Shortcuts: Alt Shift B opens Bend, Alt Shift D pins the current tab, Alt Shift T tidies Today. Change them at chrome://extensions/shortcuts.
+• Shortcuts: Alt Shift B shows and hides Bend, Alt Shift D pins the current tab, Alt Shift T tidies Today. Change them at chrome://extensions/shortcuts.
 
 Requires Chrome 116 or later.
 ```

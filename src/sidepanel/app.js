@@ -1,5 +1,5 @@
 import { html, render, useEffect, useMemo, useRef, useState } from '../vendor/preact-htm.js';
-import { startStore, useStore, send, onToast, undo } from './store.js';
+import { startStore, useStore, send, onToast, undo, hidePanel, getToggleShortcut } from './store.js';
 import { buildView } from '../lib/view.js';
 import { SPACE_COLORS } from '../lib/state.js';
 import { displayUrl } from '../lib/url.js';
@@ -9,7 +9,7 @@ import { Favorites, SpaceHeader, Pinned, Today } from './sections.js';
 import { CommandBar } from './commandbar.js';
 import { ArchivePage, SettingsPage, SpaceEditor } from './pages.js';
 import { MenuHost, openMenu } from './menu.js';
-import { LeftTip, usePanelSide } from './lefttip.js';
+import { LeftTip, ToggleTip, usePanelSide } from './lefttip.js';
 import { dropTarget, useIndicator, indicatorClass } from './dnd.js';
 
 const SPACE_KEY = isMac ? 'Ctrl' : 'Alt';
@@ -112,6 +112,8 @@ function App() {
 
   return html`<div class=${`app theme-${theme}`} style=${spaceStyle(view.space)}>
     ${page === 'main' && html`<${LeftTip} side=${side} dismissed=${store.local.settings.sideHintDismissed} />`}
+    ${page === 'main' && html`<${ToggleTip} show=${!store.local.settings.toggleHintDismissed && side !== 'loading'
+      && (store.local.settings.sideHintDismissed || side === 'left')} />`}
 
     ${page === 'main' && html`
       <${TopBar} view=${view} onOpenCmd=${(initial) => setCmd({ initial })} />
@@ -196,11 +198,20 @@ function onKeyDown(e, { view, setCmd, page, setPage, cmd, switchBy }) {
   }
 }
 
+export function useToggleShortcut() {
+  const [keys, setKeys] = useState('');
+  useEffect(() => { getToggleShortcut().then(setKeys); }, []);
+  return keys;
+}
+
 function TopBar({ view, onOpenCmd }) {
   const tab = view.activeTab;
+  const toggleKeys = useToggleShortcut();
   const nav = (fn) => tab && fn(tab.id).catch(() => {});
   return html`<header class="topbar">
     <div class="nav-btns">
+      <button class="icon-btn subtle hide-btn" title=${`Hide Bend${toggleKeys ? ` (${toggleKeys})` : ''}`} aria-label="Hide Bend" onClick=${hidePanel}><${Icon} name="panelLeft" size=${16} /></button>
+      <span class="nav-spacer"></span>
       <button class="icon-btn subtle" title="Back" aria-label="Back" onClick=${() => nav((id) => chrome.tabs.goBack(id))}><${Icon} name="back" size=${16} /></button>
       <button class="icon-btn subtle" title="Forward" aria-label="Forward" onClick=${() => nav((id) => chrome.tabs.goForward(id))}><${Icon} name="forward" size=${16} /></button>
       <button class="icon-btn subtle" title="Reload" aria-label="Reload" onClick=${() => nav((id) => chrome.tabs.reload(id))}><${Icon} name="reload" size=${15} /></button>
