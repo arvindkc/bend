@@ -122,6 +122,36 @@ describe('pinning and favorites', () => {
     assert.deepEqual(fx, [{ type: 'navigate', tabId: a.id, url: 'https://a.com/home' }]);
   });
 
+  test('browsing inside a pinned tab never changes the saved link or title', () => {
+    const a = tab('https://a.com/home', { title: 'Home' });
+    const s = setup([a]);
+    const { result: nodeId } = run(s, { type: 'pinTab', tabId: a.id });
+    a.url = 'https://a.com/article/42';
+    a.title = 'Some article';
+    const view = buildView({ local: s.local, session: s.session, tabs: s.tabs, windowId: W });
+    assert.equal(s.local.nodes[nodeId].url, 'https://a.com/home');
+    assert.equal(view.tree[0].title, 'Home', 'row keeps the saved title');
+    assert.equal(view.tree[0].currentTitle, 'Some article', 'and shows where the tab is now');
+    // Close the tab: reopening goes to the saved page, not the last one visited.
+    s.session = onTabRemoved(s.session, a.id);
+    const fx = run(s, { type: 'openNode', nodeId }, []).effects;
+    assert.equal(fx[0].type, 'open');
+    assert.equal(fx[0].url, 'https://a.com/home');
+  });
+
+  test('Set to current page updates the saved link on purpose', () => {
+    const a = tab('https://a.com/home', { title: 'Home' });
+    const s = setup([a]);
+    const { result: nodeId } = run(s, { type: 'pinTab', tabId: a.id });
+    a.url = 'https://a.com/inbox';
+    a.title = 'Inbox';
+    run(s, { type: 'updateNodeUrl', nodeId });
+    assert.equal(s.local.nodes[nodeId].url, 'https://a.com/inbox');
+    assert.equal(s.local.nodes[nodeId].title, 'Inbox');
+    const view = buildView({ local: s.local, session: s.session, tabs: s.tabs, windowId: W });
+    assert.equal(view.tree[0].navigatedAway, false);
+  });
+
   test('custom titles win over live tab titles, and clearing restores the live title', () => {
     const a = tab('https://a.com', { title: 'A very long page title' });
     const s = setup([a]);

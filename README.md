@@ -16,7 +16,7 @@ The Browser Company.
 | | |
 | --- | --- |
 | **Favorites** | Icon tiles at the top, shared by every Space. Click to jump to the open tab instead of opening a duplicate. A dot shows which are open. |
-| **Pinned & folders** | Saved per Space. Rename anything (double-click or F2), nest folders, drag to reorder. Closing a pinned tab only unloads it. If you browse away, a small badge takes you back to the saved page, or you can save the new page in its place. |
+| **Pinned & folders** | Saved per Space. Rename anything (double-click or F2), nest folders, drag to reorder. Closing a pinned tab only unloads it. Browsing inside a pinned tab or favorite never changes what's saved: the row keeps its name and shows where you are now ("Team docs / Q3 planning notes"). Click the favicon badge (or an active favorite again) to go back to the saved page, and closing and reopening always loads the saved page. Right-click → *Set to current page* to save the new page in its place. |
 | **Today** | Every other tab. New tabs land at the top. Idle tabs archive themselves after **24 hours** by default. Choose 1 hour to 30 days, any custom period, or never. The current tab, tabs playing sound and anything saved are never archived. |
 | **Tidy** | One click groups Today tabs by site, then by shared topic ("Hotels in Kyoto" + "Ramen in Kyoto" → *Kyoto*). It runs on your device. Rename groups, ungroup them, save a group as a pinned folder, or undo. You can also mirror groups into Chrome's tab groups and let Chrome's on-device AI name them. |
 | **Clear** | Archive every Today tab in the Space, with Undo. |

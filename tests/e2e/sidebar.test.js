@@ -110,6 +110,43 @@ test('closing a pinned tab keeps it saved, and clicking reopens it', async () =>
   await panel.locator('.pinned .row.link.active').waitFor();
 });
 
+test('browsing inside a pinned tab keeps its saved page, with a way back and a way to update it', async () => {
+  const home = url('alpha.example.com', 'Alpha page');
+  const savedUrl = async () => Object.values((await state(env.sw)).local.nodes).find((n) => n.kind === 'link').url;
+  const alphaTab = async () => (await tabsInMain()).find((t) => (t.pendingUrl || t.url).includes('alpha.example.com'));
+  const go = async (to) => {
+    await env.sw.evaluate(([id, u]) => chrome.tabs.update(id, { url: u }), [(await alphaTab()).id, to]);
+  };
+
+  await go(url('alpha.example.com', 'Alpha article'));
+  const row = panel.locator('.pinned .row.link');
+  await row.locator('.sub.away', { hasText: 'Alpha article' }).waitFor();
+  assert.match(await row.locator('.label').textContent(), /Alpha page/, 'row keeps the saved title');
+  assert.equal(await savedUrl(), home, 'saved link unchanged');
+
+  // Back to saved page from the favicon.
+  await row.locator('button[aria-label="Back to saved page"]').click();
+  await waitFor(async () => (await alphaTab()).url === home, 'tab to go back to the saved page');
+  await waitFor(async () => (await row.locator('.sub.away').count()) === 0, 'away marker to clear');
+
+  // Set to current page, on purpose, from the context menu.
+  const article = url('alpha.example.com', 'Alpha article');
+  await go(article);
+  await row.locator('.sub.away').waitFor();
+  await row.click({ button: 'right' });
+  await panel.getByRole('menuitem', { name: 'Set to current page' }).click();
+  await waitFor(async () => (await savedUrl()) === article, 'saved link to update');
+  await waitFor(async () => (await row.locator('.sub.away').count()) === 0, 'row to be home again');
+
+  // Put things back for the tests that follow.
+  await go(home);
+  await row.locator('.sub.away').waitFor();
+  await row.click({ button: 'right' });
+  await panel.getByRole('menuitem', { name: 'Set to current page' }).click();
+  await waitFor(async () => (await savedUrl()) === home, 'saved link restored');
+  await row.locator('.label', { hasText: 'Alpha page' }).waitFor();
+});
+
 test('renaming a pinned item with F2 sticks', async () => {
   const row = panel.locator('.pinned .row.link');
   await row.focus();

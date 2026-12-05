@@ -69,8 +69,9 @@ function nodeMenu(e, it, view, { inFavorites }) {
     splitItem(view, { tab, nodeId: node.id }),
     { label: 'Rename', icon: 'edit', hint: 'F2', onSelect: () => editingSig.set(`node:${node.id}`) },
     it.navigatedAway && { label: 'Back to saved page', icon: 'reset', onSelect: () => send({ type: 'resetNode', nodeId: node.id }) },
-    it.navigatedAway && { label: 'Save current page here', icon: 'pin', onSelect: () => send({ type: 'updateNodeUrl', nodeId: node.id }) },
-    { label: 'Copy link', icon: 'link', onSelect: () => copy(tab?.url || node.url) },
+    it.navigatedAway && { label: 'Set to current page', icon: 'pin', onSelect: () => send({ type: 'updateNodeUrl', nodeId: node.id }) },
+    { label: 'Copy link', icon: 'link', onSelect: () => copy(node.url) },
+    it.navigatedAway && { label: 'Copy current page link', icon: 'link', onSelect: () => copy(tab.url) },
     { separator: true },
     inFavorites
       ? { label: 'Move to pinned', icon: 'pin', onSelect: () => send({ type: 'moveNode', nodeId: node.id, container: `space:${view.spaceId}`, index: 0 }) }
@@ -121,15 +122,17 @@ export function Favorites({ view }) {
     ${items.map((it, i) => {
       const key = `fav:${it.node.id}`;
       return html`<button key=${it.node.id} data-row=${`node:${it.node.id}`}
-        class=${`fav ${it.isActive ? 'active' : ''} ${it.tab ? 'open' : ''} ${indicatorClass(ind, key)}`}
-        title=${it.title} aria-label=${it.title} aria-current=${it.isActive ? 'page' : undefined}
-        onClick=${() => send({ type: 'openNode', nodeId: it.node.id })}
+        class=${`fav ${it.isActive ? 'active' : ''} ${it.tab ? 'open' : ''} ${it.navigatedAway ? 'away' : ''} ${indicatorClass(ind, key)}`}
+        title=${it.navigatedAway ? `${it.title}\nNow on: ${it.currentTitle}\nClick again to go back to the saved page` : it.title}
+        aria-label=${it.navigatedAway ? `${it.title}, away from saved page` : it.title} aria-current=${it.isActive ? 'page' : undefined}
+        onClick=${() => send({ type: it.isActive && it.navigatedAway ? 'resetNode' : 'openNode', nodeId: it.node.id })}
         onAuxClick=${(e) => { if (e.button === 1 && it.tab) send({ type: 'closeNodeTab', nodeId: it.node.id }); }}
         onContextMenu=${(e) => nodeMenu(e, it, view, { inFavorites: true })}
         ...${draggable({ kind: 'node', id: it.node.id, url: it.node.url })}
         ...${dropTarget(key, 'grid', (p, pos) => dropIntoContainer(p, 'favorites', i + (pos === 'after' ? 1 : 0)), notFolderIntoFavorites)}>
         <${Favicon} url=${it.node.url} size=${20} loading=${it.tab?.status === 'loading' && !it.tab?.favIconUrl} />
         ${it.tab?.audible && html`<span class="fav-sound"><${Icon} name="sound" size=${10} /></span>`}
+        ${it.navigatedAway && html`<span class="fav-away" aria-hidden="true"><${Icon} name="reset" size=${9} /></span>`}
       </button>`;
     })}
   </section>`;
@@ -217,7 +220,7 @@ function LinkRow({ it, view, rowKey, style, drop, ind }) {
         : html`<${Favicon} url=${tab?.url || node.url} size=${16} loading=${loading && !tab?.favIconUrl} />`}
     </span>
     <${EditableText} editKey=${rowKey} value=${it.title} placeholder=${node.title} onSave=${(title) => send({ type: 'renameNode', nodeId: node.id, title })} />
-    ${it.navigatedAway && html`<span class="sub">/ ${hostname(tab.url)}</span>`}
+    ${it.navigatedAway && html`<span class="sub away" title=${tab.url}>/ ${it.currentTitle || hostname(tab.url)}</span>`}
     ${inSplit(tab) && html`<span class="split-badge" title="In split view"><${Icon} name="split" size=${12} /></span>`}
     ${tab?.audible && html`<${MuteButton} tab=${tab} />`}
     ${tab && html`<button class="row-action" title="Close tab (stays pinned)" aria-label="Close tab"
