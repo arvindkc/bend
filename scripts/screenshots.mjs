@@ -2,10 +2,11 @@
 // Run: node scripts/screenshots.mjs [outDir] [--scale=2]
 import { startServer, launch, openPanel, openTabs, sleep } from '../tests/e2e/harness.js';
 import { mkdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 const args = process.argv.slice(2);
 const scale = Number(args.find((a) => a.startsWith('--scale='))?.slice(8) || 1);
-const out = args.find((a) => !a.startsWith('--')) || new URL('../docs/screenshots/', import.meta.url).pathname;
+const out = args.find((a) => !a.startsWith('--')) || fileURLToPath(new URL('../docs/screenshots/', import.meta.url));
 mkdirSync(out, { recursive: true });
 const { server, port } = await startServer();
 

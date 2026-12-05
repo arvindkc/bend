@@ -5,8 +5,9 @@
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { deflateRawSync } from 'node:zlib';
 import { join, relative, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const root = new URL('..', import.meta.url).pathname;
+const root = fileURLToPath(new URL('..', import.meta.url));
 const manifest = JSON.parse(readFileSync(join(root, 'manifest.json'), 'utf8'));
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 
@@ -47,7 +48,7 @@ for (const f of files.filter((f) => /\.(js|html)$/.test(f))) {
   const text = readFileSync(join(root, f), 'utf8');
   const refs = [...text.matchAll(/(?:from\s+|import\s*\(\s*|src=|href=)['"](\.{1,2}\/[^'"?#]+|[\w-]+\.(?:js|css|html|png|svg))['"]/g)].map((m) => m[1]);
   for (const ref of refs) {
-    const target = new URL(ref, `file:///${f}`).pathname.slice(1);
+    const target = decodeURIComponent(new URL(ref, `file:///${f}`).pathname.slice(1));
     need(shipped.has(target), `${f} references ${ref}, which isn't in the package`);
   }
   // Manifest V3 doesn't allow remotely hosted code; catch an accidental <script src="https://…">.
