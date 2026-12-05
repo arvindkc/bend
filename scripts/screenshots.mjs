@@ -35,14 +35,21 @@ for (const scheme of ['light', 'dark']) {
     await d({ type: 'switchSpace', spaceId: st.spaces[0].id });
     await d({ type: 'updateSettings', patch: { sideHintDismissed: true } });
   }, { favs, pins, winId });
-  await sw.evaluate(async ({ id }) => chrome.tabs.update(id, { active: true }), { id: today[4] });
+  await sw.evaluate(async ({ id }) => {
+    await chrome.tabs.update(id, { active: true });
+    const blanks = await chrome.tabs.query({ url: 'about:blank' });
+    await chrome.tabs.remove(blanks.map((t) => t.id)).catch(() => {});
+  }, { id: today[4] });
   const panel = await openPanel(env);
   await sleep(800);
   await panel.screenshot({ path: `${out}/sidebar-${scheme}.png` });
   if (scheme === 'light') {
     await panel.click('button:has-text("Tidy")');
     await sleep(700);
+    const hide = await panel.addStyleTag({ content: '.toasts{display:none!important}' });
+    await panel.locator('.row.tab', { hasText: 'How do I drag' }).hover();
     await panel.screenshot({ path: `${out}/tidy-${scheme}.png` });
+    await hide.evaluate((el) => el.remove());
     await panel.keyboard.press('Control+K');
     await panel.keyboard.type('kyo');
     await sleep(300);

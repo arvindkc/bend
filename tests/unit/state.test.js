@@ -224,12 +224,25 @@ describe('Spaces', () => {
     assert.match(res.toast, /at least one/);
   });
 
+  test('switching Space brings back the last tab used there', () => {
+    const a = tab('https://a.com', { lastAccessed: 5000 });
+    const b = tab('https://b.com', { lastAccessed: 6000 });
+    const s = setup([a, b]);
+    const first = s.spaceId;
+    run(s, { type: 'createSpace', name: 'Work' });
+    const w = tab('https://work.com', { active: true, lastAccessed: 7000 });
+    s.tabs = [a, b, w];
+    s.session = onTabCreated(s.local, s.session, w);
+    const res = run(s, { type: 'switchSpace', spaceId: first });
+    assert.deepEqual(res.effects, [{ type: 'activate', tabId: b.id, windowId: W }]);
+  });
+
   test('favorites are shared across Spaces; pinned items are not', () => {
     const [a, b] = [tab('https://a.com'), tab('https://b.com')];
     const s = setup([a, b]);
     run(s, { type: 'pinTab', tabId: a.id, container: 'favorites' });
     run(s, { type: 'pinTab', tabId: b.id });
-    run(s, { type: 'createSpace', name: 'Work' });
+    const { result: work } = run(s, { type: 'createSpace', name: 'Work' });
     const view = buildView({ local: s.local, session: s.session, tabs: s.tabs, windowId: W });
     assert.equal(view.favorites.length, 1);
     assert.equal(view.tree.length, 0);

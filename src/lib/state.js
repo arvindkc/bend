@@ -620,6 +620,20 @@ export function apply(localIn, sessionIn, action, ctx) {
       if (!local.spaces.some((s) => s.id === action.spaceId)) return out();
       if (windowId !== undefined) session.windowSpace[windowId] = action.spaceId;
       local.lastSpaceId = action.spaceId;
+      // Like turning to another desk: bring back the tab you last used in that Space.
+      const active = tabs.find((t) => t.active && t.windowId === windowId);
+      const activeNode = active ? nodeForTab(session, active.id) : null;
+      const activeIsFavorite = activeNode && local.favorites.includes(activeNode);
+      const inSpace = (t) => {
+        const nodeId = nodeForTab(session, t.id);
+        if (nodeId) return spaceOfNode(local, nodeId) === action.spaceId;
+        return tabSpaceId(local, session, t) === action.spaceId;
+      };
+      if (active && !activeIsFavorite && !inSpace(active)) {
+        const used = (t) => Math.max(t.lastAccessed || 0, session.lastActive[t.id] || 0);
+        const best = tabs.filter((t) => t.windowId === windowId && !t.pinned && inSpace(t)).sort((a, b) => used(b) - used(a))[0];
+        if (best) effects.push({ type: 'activate', tabId: best.id, windowId });
+      }
       return out();
     }
 

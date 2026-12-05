@@ -1,7 +1,7 @@
 // The command bar: one box to find any tab, saved item, archived page or action, or go to a URL.
-import { html, useEffect, useMemo, useRef, useState } from '../vendor/preact-htm.js';
+import { html, useEffect, useLayoutEffect, useMemo, useRef, useState } from '../vendor/preact-htm.js';
 import { Icon } from './icons.js';
-import { Favicon, MOD } from './ui.js';
+import { Favicon, MOD, editingSig } from './ui.js';
 import { send, tidyToday, closeDuplicates, getSnapshot } from './store.js';
 import { rank, highlight } from '../lib/search.js';
 import { toUrl, displayUrl, hostname } from '../lib/url.js';
@@ -19,7 +19,7 @@ export function CommandBar({ view, initial = '', onClose, onNavigate, onEditSpac
   const listRef = useRef(null);
   const { local, session, tabs, windowId } = getSnapshot();
 
-  useEffect(() => { inputRef.current?.focus(); inputRef.current?.select(); }, []);
+  useLayoutEffect(() => { inputRef.current?.focus(); inputRef.current?.select(); }, []);
 
   // History is opt-in (optional permission).
   useEffect(() => {
@@ -39,7 +39,7 @@ export function CommandBar({ view, initial = '', onClose, onNavigate, onEditSpac
     // Actions
     const act = (id, title, icon, run, keywords = '', hint = '') => items.push({ group: 'Actions', id: `act:${id}`, title, icon, run, hint, fields: [title, keywords], boost: q ? 6 : 0 });
     act('newtab', 'New tab', 'plus', () => send({ type: 'newTab' }), 'open blank');
-    act('folder', 'New folder', 'folder', async () => { await send({ type: 'createFolder', container: `space:${view.spaceId}`, index: 0 }); }, 'create add');
+    act('folder', 'New folder', 'folder', async () => { const r = await send({ type: 'createFolder', container: `space:${view.spaceId}`, index: 0 }); if (r?.result) editingSig.set(`node:${r.result}`); }, 'create add');
     act('space', 'New space', 'space', async () => { await send({ type: 'createSpace', name: 'New space' }); }, 'create add workspace');
     act('tidy', 'Tidy Today tabs', 'sparkle', () => tidyToday(view.spaceId), 'group organize clean sort', 'Alt+Shift+T');
     act('clear', 'Clear Today', 'sweep', () => send({ type: 'clearToday', spaceId: view.spaceId }), 'archive close all');
@@ -91,7 +91,7 @@ export function CommandBar({ view, initial = '', onClose, onNavigate, onEditSpac
         : { group: 'Go', id: 'go:search', title: `Search for “${q}”`, icon: 'search', hint: 'Enter', run: () => chrome.search.query({ text: q, disposition: 'NEW_TAB' }) };
       // A URL wins outright; a search goes first only if nothing matches well.
       if (url || !ranked.length) ranked.unshift(go);
-      else ranked.splice(Math.min(ranked.length, 3), 0, go);
+      else { go.hint = ''; ranked.splice(Math.min(ranked.length, 3), 0, go); }
     }
     return ranked;
   }, [query, history, view, local, session, tabs]);
