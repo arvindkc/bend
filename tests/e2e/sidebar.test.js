@@ -1,0 +1,166 @@
+// End-to-end: real Chromium with Bend loaded, driven through the sidebar UI.
+// Run: npm run test:e2e   (needs Playwright's Chromium; see README)
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { startServer, launch, openPanel, openTabs, state, sleep } from './harness.js';
+
+let srv;
+let env;
+let panel;
+const url = (host, t) => `https://${host}/?t=${encodeURIComponent(t)}`;
+
+before(async () => {
+  srv = await startServer();
+  env = await launch({ port: srv.port });
+  panel = await openPanel(env);
+});
+
+after(async () => {
+  await env?.ctx.close();
+  srv?.server.close();
+});
+
+async function tabsInMain() {
+  return env.sw.evaluate((winId) => chrome.tabs.query({ windowId: winId }), env.winId);
+}
+
+async function waitFor(fn, label, timeout = 5000) {
+  const end = Date.now() + timeout;
+  for (;;) {
+    const v = await fn();
+    if (v) return v;
+    if (Date.now() > end) throw new Error(`timed out waiting for ${label}`);
+    await sleep(100);
+  }
+}
+
+test('new tabs appear in Today', async () => {
+  await openTabs(env, [url('alpha.example.com', 'Alpha page'), url('beta.example.com', 'Beta page')]);
+  await panel.getByText('Alpha page').waitFor();
+  await panel.getByText('Beta page').waitFor();
+  const labels = await panel.locator('.today-list .row.tab .label').allTextContents();
+  assert.ok(labels.indexOf('Beta page') < labels.indexOf('Alpha page'), 'newest first');
+});
+
+test('dragging a Today tab to the pinned area pins it', async () => {
+  await panel.locator('.row.tab', { hasText: 'Alpha page' }).dragTo(panel.locator('.pinned-drop'));
+  await panel.locator('.pinned .row.link', { hasText: 'Alpha page' }).waitFor();
+  assert.equal(await panel.locator('.today-list .row.tab', { hasText: 'Alpha page' }).count(), 0);
+  const { local } = await state(env.sw);
+  assert.equal(Object.values(local.nodes).filter((n) => n.kind === 'link').length, 1);
+});
+
+test('closing a pinned tab keeps it saved, and clicking reopens it', async () => {
+  const row = panel.locator('.pinned .row.link', { hasText: 'Alpha page' });
+  await row.hover();
+  await row.locator('button[aria-label="Close tab"]').click();
+  await waitFor(async () => (await tabsInMain()).every((t) => !t.url.includes('alpha')), 'tab to close');
+  await panel.locator('.pinned .row.link.unloaded').waitFor();
+  await panel.locator('.pinned .row.link').click();
+  await waitFor(async () => (await tabsInMain()).some((t) => t.url.includes('alpha') && t.active), 'tab to reopen');
+  await panel.locator('.pinned .row.link.active').waitFor();
+});
+
+test('renaming a pinned item with F2 sticks', async () => {
+  const row = panel.locator('.pinned .row.link');
+  await row.focus();
+  await panel.keyboard.press('F2');
+  await panel.locator('input.rename').fill('Alpha (renamed)');
+  await panel.keyboard.press('Enter');
+  await panel.locator('.pinned .row.link', { hasText: 'Alpha (renamed)' }).waitFor();
+});
+
+test('adding to favorites from the context menu', async () => {
+  await panel.locator('.row.tab', { hasText: 'Beta page' }).click({ button: 'right' });
+  await panel.getByRole('menuitem', { name: 'Add to favorites' }).click();
+  await panel.locator('.favorites .fav').first().waitFor();
+  assert.equal(await panel.locator('.favorites .fav').count(), 1);
+});
+
+test('folders: create, drop an item inside, collapse', async () => {
+  await panel.locator('button[aria-label="New"]').click();
+  await panel.getByRole('menuitem', { name: 'New folder' }).click();
+  await panel.locator('input.rename').fill('Research');
+  await panel.keyboard.press('Enter');
+  const folder = panel.locator('.row.folder', { hasText: 'Research' });
+  await folder.waitFor();
+  await panel.locator('.pinned .row.link', { hasText: 'Alpha (renamed)' }).dragTo(folder);
+  await panel.locator('.tree-children .row.link', { hasText: 'Alpha (renamed)' }).waitFor();
+  await folder.click();
+  await waitFor(async () => (await panel.locator('.tree-children').count()) === 0, 'folder to collapse');
+  await folder.click();
+});
+
+test('Tidy groups Today tabs by site and Undo restores them', async () => {
+  await openTabs(env, [
+    url('github.com', 'Issues · bend'), url('github.com', 'Pull requests · bend'),
+    url('booking.com', 'Hotels in Kyoto'), url('tripadvisor.com', 'Ramen in Kyoto'),
+  ]);
+  await panel.getByText('Ramen in Kyoto').waitFor();
+  await panel.getByRole('button', { name: 'Tidy' }).click();
+  await panel.locator('.group-header', { hasText: 'GitHub' }).waitFor();
+  await panel.locator('.group-header', { hasText: 'Kyoto' }).waitFor();
+  await panel.locator('.toast-undo').click();
+  await waitFor(async () => (await panel.locator('.group-header').count()) === 0, 'groups to be undone');
+});
+
+test('a Tidy group can be saved as a pinned folder', async () => {
+  await panel.getByRole('button', { name: 'Tidy' }).click();
+  const header = panel.locator('.group-header', { hasText: 'GitHub' });
+  await header.waitFor();
+  await header.hover();
+  await header.locator('button[aria-label="Save as pinned folder"]').click();
+  await panel.locator('.pinned .row.folder', { hasText: 'GitHub' }).waitFor();
+});
+
+test('command bar finds and switches to a tab', async () => {
+  await panel.locator('body').press('Control+k');
+  await panel.locator('.cmd input').fill('ramen');
+  await panel.locator('.cmd-item.selected', { hasText: 'Ramen in Kyoto' }).waitFor();
+  await panel.keyboard.press('Enter');
+  await waitFor(async () => (await tabsInMain()).find((t) => t.active)?.title === 'Ramen in Kyoto', 'ramen tab to activate');
+  assert.equal(await panel.locator('.cmd').count(), 0);
+});
+
+test('spaces keep their own Today tabs', async () => {
+  await panel.locator('button[aria-label="New"]').click();
+  await panel.getByRole('menuitem', { name: 'New space' }).click();
+  await panel.locator('.sheet-input').fill('Work');
+  await panel.getByRole('button', { name: 'Done' }).click();
+  await panel.locator('.space-name', { hasText: 'Work' }).waitFor();
+  const leftovers = await panel.locator('.today-list .row.tab .label').allTextContents();
+  assert.deepEqual(leftovers, [], 'new space starts empty');
+  await openTabs(env, [url('work.example.com', 'Work doc')]);
+  await panel.getByText('Work doc').waitFor();
+  await panel.locator('.space-dot').first().click();
+  await panel.locator('.today-list .row.tab', { hasText: 'Ramen in Kyoto' }).waitFor();
+  assert.equal(await panel.locator('.today-list .row.tab', { hasText: 'Work doc' }).count(), 0);
+});
+
+test('auto-archive closes idle Today tabs into the Archive', async () => {
+  await env.sw.evaluate(async (winId) => {
+    await globalThis.__bend.enqueue(() => globalThis.__bend.dispatch({ type: 'updateSettings', patch: { archiveAfterMinutes: 60 } }, winId));
+    const real = Date.now;
+    Date.now = () => real() + 3 * 3600 * 1000; // three hours later
+    try { await globalThis.__bend.enqueue(() => globalThis.__bend.sweep()); } finally { Date.now = real; }
+  }, env.winId);
+  const { local } = await state(env.sw);
+  const archived = local.archive.map((e) => e.title);
+  assert.ok(archived.includes('Hotels in Kyoto'), `archived: ${archived.join(', ')}`);
+  const open = (await tabsInMain()).map((t) => t.title);
+  assert.ok(open.includes('Alpha page'), 'pinned tab is never archived');
+  assert.ok(open.includes('Ramen in Kyoto'), 'the active tab is never archived');
+  await panel.locator('button[aria-label="Archive"]').click();
+  await panel.locator('.archive-row', { hasText: 'Hotels in Kyoto' }).click();
+  await waitFor(async () => (await tabsInMain()).some((t) => t.title === 'Hotels in Kyoto'), 'restored tab');
+  await panel.keyboard.press('Escape');
+});
+
+test('Clear Today archives everything and Undo brings it back', async () => {
+  await panel.locator('.scroll').waitFor();
+  const before = (await tabsInMain()).length;
+  await panel.getByRole('button', { name: 'Clear' }).click();
+  await waitFor(async () => (await tabsInMain()).length < before, 'tabs to clear');
+  await panel.locator('.toast-undo').last().click();
+  await waitFor(async () => (await tabsInMain()).length >= before, 'tabs to come back');
+});

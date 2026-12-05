@@ -1,0 +1,48 @@
+{
+  "manifest_version": 3,
+  "name": "Bend: Vertical Sidebar with Spaces",
+  "short_name": "Bend",
+  "version": "0.1.0",
+  "description": "A calm vertical sidebar for Chrome: favorites, pinned folders, Spaces, Today tabs that tidy and archive themselves.",
+  "minimum_chrome_version": "116",
+  "icons": {
+    "16": "src/icons/icon16.png",
+    "32": "src/icons/icon32.png",
+    "48": "src/icons/icon48.png",
+    "128": "src/icons/icon128.png"
+  },
+  "action": {
+    "default_title": "Open Bend",
+    "default_icon": {
+      "16": "src/icons/icon16.png",
+      "32": "src/icons/icon32.png"
+    }
+  },
+  "side_panel": {
+    "default_path": "src/sidepanel/index.html"
+  },
+  "background": {
+    "service_worker": "src/background.js",
+    "type": "module"
+  },
+  "permissions": ["sidePanel", "tabs", "tabGroups", "storage", "alarms", "favicon", "contextMenus", "search"],
+  "optional_permissions": ["history"],
+  "commands": {
+    "_execute_action": {
+      "suggested_key": { "default": "Alt+Shift+B", "mac": "Alt+Shift+B" },
+      "description": "Open or close the Bend sidebar"
+    },
+    "open-command-bar": {
+      "suggested_key": { "default": "Alt+Shift+K", "mac": "Alt+Shift+K" },
+      "description": "Open the command bar"
+    },
+    "pin-tab": {
+      "suggested_key": { "default": "Alt+Shift+D", "mac": "Alt+Shift+D" },
+      "description": "Pin or unpin the current tab"
+    },
+    "tidy-today": {
+      "suggested_key": { "default": "Alt+Shift+T", "mac": "Alt+Shift+T" },
+      "description": "Tidy Today tabs into groups"
+    }
+  }
+}

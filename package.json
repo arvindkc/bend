@@ -1,0 +1,19 @@
+{
+  "name": "bend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A calm vertical sidebar for Chrome: favorites, pinned folders, Spaces, and Today tabs that tidy and archive themselves.",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/unit/*.test.js",
+    "test:e2e": "node --test --test-concurrency=1 tests/e2e/*.test.js",
+    "lint": "node scripts/check-syntax.mjs",
+    "icons": "node scripts/render-icons.mjs",
+    "package": "node scripts/package.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.50.0"
+  },
+  "engines": { "node": ">=20" }
+}
