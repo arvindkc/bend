@@ -110,7 +110,7 @@ export function CommandBar({ view, initial = '', onClose, onNavigate, onEditSpac
     return ranked;
   }, [query, history, view, local, session, tabs, splitMode]);
 
-  useEffect(() => setSel(0), [query]);
+  useEffect(() => setSel(0), [query, splitMode]);
   useEffect(() => {
     listRef.current?.querySelector('.cmd-item.selected')?.scrollIntoView({ block: 'nearest' });
   }, [sel]);
