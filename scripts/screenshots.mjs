@@ -1,14 +1,17 @@
 // Builds a realistic sidebar and captures screenshots into docs/screenshots/.
-// Run: node scripts/screenshots.mjs [outDir]
+// Run: node scripts/screenshots.mjs [outDir] [--scale=2]
 import { startServer, launch, openPanel, openTabs, sleep } from '../tests/e2e/harness.js';
 import { mkdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
-const out = process.argv[2] || new URL('../docs/screenshots/', import.meta.url).pathname;
+const args = process.argv.slice(2);
+const scale = Number(args.find((a) => a.startsWith('--scale='))?.slice(8) || 1);
+const out = args.find((a) => !a.startsWith('--')) || fileURLToPath(new URL('../docs/screenshots/', import.meta.url));
 mkdirSync(out, { recursive: true });
 const { server, port } = await startServer();
 
 for (const scheme of ['light', 'dark']) {
-  const env = await launch({ port, colorScheme: scheme });
+  const env = await launch({ port, colorScheme: scheme, scale });
   const { sw, winId } = env;
   const u = (host, path, t) => `https://${host}${path}?t=${encodeURIComponent(t)}`;
   const favs = await openTabs(env, [u('mail.google.com', '/', 'Inbox (3)'), u('calendar.google.com', '/', 'Calendar'), u('github.com', '/', 'GitHub'), u('figma.com', '/', 'Figma'), u('linear.app', '/', 'Linear')]);
@@ -46,10 +49,10 @@ for (const scheme of ['light', 'dark']) {
   if (scheme === 'light') {
     await panel.click('button:has-text("Tidy")');
     await sleep(700);
-    const hide = await panel.addStyleTag({ content: '.toasts{display:none!important}' });
+    // Hide the "Tidied into…" toast so it doesn't sit on top of the later shots.
+    await panel.addStyleTag({ content: '.toasts{display:none!important}' });
     await panel.locator('.row.tab', { hasText: 'How do I drag' }).hover();
     await panel.screenshot({ path: `${out}/tidy-${scheme}.png` });
-    await hide.evaluate((el) => el.remove());
     await panel.keyboard.press('Control+K');
     await panel.keyboard.type('kyo');
     await sleep(300);
