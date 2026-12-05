@@ -18,13 +18,17 @@ export function buildView({ local, session, tabs, windowId }) {
       return { node, depth, children, containsActive, openCount: children.reduce((n, c) => n + (c.tab ? 1 : 0) + (c.openCount || 0), 0) };
     }
     const tab = boundTab(session, nodeId, tabsById);
+    // A saved item never changes when you browse inside its tab: while the tab is away from the
+    // saved page the row keeps the saved title and shows where the tab is now beside it.
+    const navigatedAway = !!tab && !!tab.url && !sameDestination(tab.url, node.url) && !tab.url.startsWith('chrome-error');
     return {
       node,
       depth,
       tab,
       isActive: !!tab && tab.id === activeTab?.id,
-      title: node.customTitle ? node.title : tab?.title || node.title,
-      navigatedAway: !!tab && !!tab.url && !sameDestination(tab.url, node.url) && !tab.url.startsWith('chrome-error'),
+      title: node.customTitle || navigatedAway ? node.title : tab?.title || node.title,
+      navigatedAway,
+      currentTitle: navigatedAway ? tab.title || tab.url : null,
     };
   };
 
