@@ -108,6 +108,35 @@ test('folders: create, drop an item inside, collapse', async () => {
   await folder.click();
 });
 
+test('folder contents are indented under their folder, level by level', async () => {
+  const research = panel.locator('.row.folder', { hasText: 'Research' });
+  await research.click({ button: 'right' });
+  await panel.getByRole('menuitem', { name: 'New folder inside' }).click();
+  await panel.locator('input.rename').fill('Sub');
+  await panel.keyboard.press('Enter');
+  const sub = panel.locator('.row.folder', { hasText: 'Sub' });
+  await sub.waitFor();
+  const x = async (loc) => (await loc.locator('.row-icon').first().boundingBox()).x;
+  const researchX = await x(research);
+  const alphaX = await x(panel.locator('.tree-children .row.link', { hasText: 'Alpha (renamed)' }));
+  const subX = await x(sub);
+  const emptyX = (await panel.locator('.folder-empty').first().boundingBox()).x
+    + parseFloat(await panel.locator('.folder-empty').first().evaluate((el) => getComputedStyle(el).paddingLeft));
+  assert.ok(alphaX - researchX >= 16, `child indented (folder ${researchX}, child ${alphaX})`);
+  assert.equal(subX, alphaX, 'siblings line up');
+  assert.ok(emptyX - subX >= 16, `second level indented again (${subX} -> ${emptyX})`);
+  const guide = await panel.locator('.tree-children').first().evaluate((el) => {
+    const g = getComputedStyle(el, '::before');
+    return { content: g.content, width: parseFloat(g.width), left: parseFloat(g.left) };
+  });
+  assert.notEqual(guide.content, 'none', 'guide line is drawn');
+  assert.ok(guide.width > 0);
+  // Tidy up so later tests see the same tree as before.
+  await sub.click({ button: 'right' });
+  await panel.getByRole('menuitem', { name: 'Delete folder' }).click();
+  await waitFor(async () => (await panel.locator('.row.folder', { hasText: 'Sub' }).count()) === 0, 'sub folder to be deleted');
+});
+
 test('Tidy groups Today tabs by site and Undo restores them', async () => {
   await openTabs(env, [
     url('github.com', 'Issues · bend'), url('github.com', 'Pull requests · bend'),
@@ -117,7 +146,7 @@ test('Tidy groups Today tabs by site and Undo restores them', async () => {
   await panel.getByRole('button', { name: 'Tidy' }).click();
   await panel.locator('.group-header', { hasText: 'GitHub' }).waitFor();
   await panel.locator('.group-header', { hasText: 'Kyoto' }).waitFor();
-  await panel.locator('.toast-undo').click();
+  await panel.locator('.toast', { hasText: 'Tidied' }).locator('.toast-undo').click();
   await waitFor(async () => (await panel.locator('.group-header').count()) === 0, 'groups to be undone');
 });
 

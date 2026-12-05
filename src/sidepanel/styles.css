@@ -2,6 +2,7 @@
 
 :root {
   color-scheme: light dark;
+  --indent: 20px; /* one level of folder nesting */
   --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --radius: 9px;
   --row-h: 32px;
@@ -151,7 +152,7 @@ kbd { font: 500 10.5px/1 var(--font); }
 .row {
   --depth: 0;
   position: relative; display: flex; align-items: center; gap: 8px; width: 100%;
-  height: var(--row-h); padding: 0 6px 0 calc(8px + var(--depth) * 14px); border: 0; border-radius: var(--radius);
+  height: var(--row-h); padding: 0 6px 0 calc(8px + var(--depth) * var(--indent)); border: 0; border-radius: var(--radius);
   background: transparent; color: var(--text); text-align: left; outline: none;
   transition: background .12s, box-shadow .12s, opacity .12s;
 }
@@ -203,18 +204,23 @@ kbd { font: 500 10.5px/1 var(--font); }
   border: 1.5px solid var(--accent); background: var(--surface-solid); outline: none; user-select: text;
 }
 
-/* Folders */
+/* Folders: children sit one indent in, with a guide line running down from the folder icon. */
+.tree-children { --depth: 0; position: relative; }
+.tree-children::before {
+  content: ""; position: absolute; top: 0; bottom: 6px; width: 1.5px; border-radius: 1px; background: var(--line);
+  left: calc(8px + var(--depth) * var(--indent) + 7px); pointer-events: none;
+}
 .row.folder { font-weight: 550; }
 .row.folder .row-icon { color: var(--text-2); }
 .row.folder.has-active::after {
   content: ""; position: absolute; right: 10px; width: 6px; height: 6px; border-radius: 3px; background: var(--accent);
 }
-.folder-empty { --depth: 0; padding: 4px 0 6px calc(36px + var(--depth) * 14px); color: var(--text-3); font-size: 12px; font-style: italic; border-radius: 8px; }
+.folder-empty { --depth: 0; padding: 4px 0 6px calc(8px + var(--depth) * var(--indent)); color: var(--text-3); font-size: 12px; font-style: italic; border-radius: 8px; }
 .folder-empty.drop-inside { background: var(--accent-soft); }
 
 /* Drop indicators */
 .row.drop-before::before, .row.drop-after::after {
-  content: ""; position: absolute; left: calc(8px + var(--depth) * 14px); right: 6px; height: 2px; border-radius: 1px;
+  content: ""; position: absolute; left: calc(8px + var(--depth) * var(--indent)); right: 6px; height: 2px; border-radius: 1px;
   background: var(--accent); pointer-events: none;
 }
 .row.drop-before::before { top: -1px; }
